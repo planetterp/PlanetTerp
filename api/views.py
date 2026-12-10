@@ -118,7 +118,7 @@ class Grades(APIView):
 
         # we'll start with the full queryset and filter it down as filters get
         # applied.
-        grades = GradeModel.recent.all()
+        grades = GradeModel.recent.select_related("course", "professor")
 
         if course_name:
             course = CourseModel.recent.filter(name=course_name).first()

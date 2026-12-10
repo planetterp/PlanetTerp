@@ -43,7 +43,7 @@ class ManyProfessorField(ManyRelatedField):
 # https://stackoverflow.com/a/28354281/12164878
 class ReviewListSerializer(ListSerializer):
     def to_representation(self, data):
-        data = data.filter(status=Review.Status.VERIFIED)
+        data = data.filter(status=Review.Status.VERIFIED).select_related("course", "professor")
         return super().to_representation(data)
 
 class ProfessorListSerializer(ListSerializer):
