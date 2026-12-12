@@ -12,7 +12,7 @@ export const GENEDS = [
 const fixed2 = (n: number) => n.toFixed(2);
 
 // grade data only changes when new grades are imported
-const DAY = 60 * 60 * 24;
+const WEEK = 60 * 60 * 24 * 7;
 
 // ---------------------------------------------------------------------------
 // /grades
@@ -132,7 +132,7 @@ export async function gradeInflation(search: string): Promise<[string[], string[
 // ---------------------------------------------------------------------------
 // Table data for /tools/coursedifficulty and /tools/geneds
 
-/** Course difficulty by course: [link html, gpa, num students]. Cached for a day. */
+/** Course difficulty by course: [link html, gpa, num students]. Cached for a week. */
 export const courseDifficultyCourses = cached(async (): Promise<[string, string, number][]> => {
   const rows = await query<{ name: string; total_students: number; average_gpa: number | null }>(
     `SELECT c.name, SUM(g.num_students) AS total_students, ${averageGpaSql()} AS average_gpa
@@ -146,9 +146,9 @@ export const courseDifficultyCourses = cached(async (): Promise<[string, string,
   return rows
     .filter((r) => r.average_gpa)
     .map((r) => [`<a href='/course/${r.name}' target='_blank'>${r.name}</a>`, fixed2(r.average_gpa!), r.total_students]);
-}, DAY);
+}, WEEK);
 
-/** Course difficulty by department: [link html, gpa, num students]. Cached for a day. */
+/** Course difficulty by department: [link html, gpa, num students]. Cached for a week. */
 export const courseDifficultyDepartments = cached(async (): Promise<[string, string, number][]> => {
   const rows = await query<{ department: string; num_students: number; average_gpa: number | null }>(
     `SELECT c.department, SUM(g.num_students) AS num_students, ${averageGpaSql()} AS average_gpa
@@ -165,7 +165,7 @@ export const courseDifficultyDepartments = cached(async (): Promise<[string, str
       fixed2(r.average_gpa!),
       r.num_students,
     ]);
-}, DAY);
+}, WEEK);
 
 /**
  * Courses fulfilling every gened in `geneds`:

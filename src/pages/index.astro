@@ -4,14 +4,11 @@ import GradeGraph from "@/components/GradeGraph.astro";
 import Stars from "@/components/Stars.astro";
 import { query, queryOne } from "@/lib/db";
 import { graphData } from "@/lib/grades";
+import { homeCounts } from "@/lib/home";
 
 const site = Astro.url.origin;
 const [counts, recentReviews, organization, gradeData] = await Promise.all([
-  queryOne<{ courses: number; professors: number; reviews: number; grades: number }>(`
-    SELECT (SELECT COUNT(*) FROM home_course) AS courses,
-           (SELECT COUNT(*) FROM home_professor WHERE status = 'verified') AS professors,
-           (SELECT COUNT(*) FROM home_review WHERE status = 'verified') AS reviews,
-           (SELECT COUNT(*) FROM home_grade) AS grades`),
+  homeCounts(),
   query<{ content: string; rating: number; anonymous: number; prof_name: string; prof_slug: string; course_name: string | null; username: string | null }>(`
     SELECT r.content, r.rating, r.anonymous, p.name AS prof_name, p.slug AS prof_slug,
            c.name AS course_name, u.username

@@ -1,3 +1,4 @@
+import { cached } from "./cache";
 import { query, queryOne } from "./db";
 import { PF_SEMESTERS, RECENT_GRADE_SEMESTER } from "./semester";
 
@@ -77,13 +78,17 @@ export type GradeFilter = {
   pfSemesters?: boolean;
 };
 
-async function gradeTotals(
+// Grade data only changes when grades are imported, so it's cached for a week.
+const WEEK = 60 * 60 * 24 * 7;
+
+/** Grade totals for any filter combination. Cached for a week. */
+const gradeTotals = cached(async (
   professor: string | null,
   course: string | null,
   semester: string | null,
   section: string | null,
   pfSemesters: boolean,
-): Promise<TotalsRow | undefined> {
+): Promise<TotalsRow | undefined> => {
   const where: string[] = [];
   const params: unknown[] = [];
   const joins: string[] = [];
@@ -115,7 +120,7 @@ async function gradeTotals(
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`,
     params,
   );
-}
+}, WEEK);
 
 export async function composeGradeData(f: GradeFilter): Promise<GradeData> {
   const row = await gradeTotals(
@@ -149,8 +154,8 @@ export async function professorGraphData(slug: string, courses: string[]): Promi
   return data["All courses"].pf.num_students ? data : null;
 }
 
-/** A professor's grades broken down per course. */
-export async function composeCourseGradeData(professorName: string, pfSemesters: boolean) {
+/** A professor's grades broken down per course. Cached for a week. */
+export const composeCourseGradeData = cached(async (professorName: string, pfSemesters: boolean) => {
   const professor = await queryOne<{ id: number; slug: string }>(
     "SELECT id, slug FROM home_professor WHERE status = 'verified' AND name = ? LIMIT 1",
     [professorName],
@@ -181,4 +186,4 @@ export async function composeCourseGradeData(professorName: string, pfSemesters:
     num_students: overall?.num_students ?? null,
     data,
   };
-}
+}, WEEK);
