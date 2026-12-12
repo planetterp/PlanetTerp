@@ -1,19 +1,20 @@
 #!/bin/bash
 # Run by .github/workflows/preview.yml: puts two already-built branches on the
-# preview server at https://<branch>.<PREVIEW_DOMAIN>, times both over the
-# internet, writes the speed comparison to comment.md, then removes both sites.
+# preview server at https://new.<PREVIEW_DOMAIN> (the PR) and
+# https://old.<PREVIEW_DOMAIN> (its base branch),
+# times both over the internet, writes the speed comparison to comment.md, then
+# removes both sites. The workflow runs one at a time, so the names never clash,
+# and both addresses are the same length, so pages that show their own address
+# are the same size on both sites.
 # Each dir holds a build: dist/, node_modules/ (production only) and package.json.
 # Nothing in those dirs is run here; they're only uploaded.
 #
 #   PREVIEW_HOST=<server address> PREVIEW_USER=<ssh user> PREVIEW_DOMAIN=<domain> \
-#     deploy.sh <head dir> <head branch> <base dir> <base branch>
+#     deploy.sh <head dir> <base dir>
 set -euo pipefail
 SERVER=${PREVIEW_USER:?PREVIEW_USER is not set}@${PREVIEW_HOST:?PREVIEW_HOST is not set}
 DOMAIN=${PREVIEW_DOMAIN:?PREVIEW_DOMAIN is not set}
 HERE=$(cd "$(dirname "$0")" && pwd)
-
-# branch name as a subdomain: feature/Grades_v2 -> feature-grades-v2
-subdomain() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//'; }
 
 # deploy <dir> <name>: upload a built site and start it
 deploy() {
@@ -39,10 +40,8 @@ remove() {
   ssh "$SERVER" "systemctl stop preview@$1; rm -rf /srv/previews/$1; sed -i '/^$1 /d' /srv/previews/ports" || true
 }
 
-head_name=$(subdomain "$2")
-base_name=$(subdomain "$4")
 # remove both sites when the script ends, even if a step fails
-trap 'remove "$head_name"; remove "$base_name"' EXIT
-deploy "$1" "$head_name"
-deploy "$3" "$base_name"
-node "$HERE/bench.mjs" "https://$base_name.$DOMAIN" "https://$head_name.$DOMAIN" > comment.md
+trap 'remove new; remove old' EXIT
+deploy "$1" new
+deploy "$2" old
+node "$HERE/bench.mjs" "https://old.$DOMAIN" "https://new.$DOMAIN" > comment.md
