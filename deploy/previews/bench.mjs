@@ -11,7 +11,7 @@ if (!baseUrl || !headUrl) {
   console.error("usage: node bench.mjs <base url> <head url> [rounds]");
   process.exit(2);
 }
-const ROUNDS = Number(roundsArg ?? 10);
+const ROUNDS = Number(roundsArg ?? 100);
 
 const sites = { base: baseUrl, head: headUrl };
 
