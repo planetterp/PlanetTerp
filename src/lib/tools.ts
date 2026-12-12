@@ -1,4 +1,5 @@
 // Server-side data for /grades and /tools/*.
+import { cached } from "./cache";
 import { query, queryOne } from "./db";
 import { averageGpaSql, EXCLUDE_PF_SQL, RECENT_SQL } from "./grades";
 import { Semester } from "./semester";
@@ -9,6 +10,9 @@ export const GENEDS = [
 ] as const;
 
 const fixed2 = (n: number) => n.toFixed(2);
+
+// grade data only changes when new grades are imported
+const DAY = 60 * 60 * 24;
 
 // ---------------------------------------------------------------------------
 // /grades
@@ -128,8 +132,8 @@ export async function gradeInflation(search: string): Promise<[string[], string[
 // ---------------------------------------------------------------------------
 // Table data for /tools/coursedifficulty and /tools/geneds
 
-/** Course difficulty by course: [link html, gpa, num students]. */
-export async function courseDifficultyCourses(): Promise<[string, string, number][]> {
+/** Course difficulty by course: [link html, gpa, num students]. Cached for a day. */
+export const courseDifficultyCourses = cached(async (): Promise<[string, string, number][]> => {
   const rows = await query<{ name: string; total_students: number; average_gpa: number | null }>(
     `SELECT c.name, SUM(g.num_students) AS total_students, ${averageGpaSql()} AS average_gpa
        FROM home_grade g JOIN home_course c ON c.id = g.course_id
@@ -142,10 +146,10 @@ export async function courseDifficultyCourses(): Promise<[string, string, number
   return rows
     .filter((r) => r.average_gpa)
     .map((r) => [`<a href='/course/${r.name}' target='_blank'>${r.name}</a>`, fixed2(r.average_gpa!), r.total_students]);
-}
+}, DAY);
 
-/** Course difficulty by department: [link html, gpa, num students]. */
-export async function courseDifficultyDepartments(): Promise<[string, string, number][]> {
+/** Course difficulty by department: [link html, gpa, num students]. Cached for a day. */
+export const courseDifficultyDepartments = cached(async (): Promise<[string, string, number][]> => {
   const rows = await query<{ department: string; num_students: number; average_gpa: number | null }>(
     `SELECT c.department, SUM(g.num_students) AS num_students, ${averageGpaSql()} AS average_gpa
        FROM home_grade g JOIN home_course c ON c.id = g.course_id
@@ -161,7 +165,7 @@ export async function courseDifficultyDepartments(): Promise<[string, string, nu
       fixed2(r.average_gpa!),
       r.num_students,
     ]);
-}
+}, DAY);
 
 /**
  * Courses fulfilling every gened in `geneds`:
