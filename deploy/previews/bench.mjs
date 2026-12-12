@@ -168,21 +168,22 @@ for (const { label, path, base, head } of rows) {
 }
 console.log(lines.join("\n"));
 
-// times that changed by more than 5% and more than 5 ms, and sizes that changed by more than 5%
+// changes past each measure's threshold: a percentage, and for times also 5 ms
 const increases = [];
 const decreases = [];
 for (const { label, base, head } of rows) {
   if (base.bad.length || head.bad.length) continue;
   const measures = [
-    ["Total size", base.size?.total, head.size?.total, fmtSize, 0],
-    ["HTML size", base.size?.html, head.size?.html, fmtSize, 0],
-    ["First load", base.first, head.first, (n) => `${fmt(n)} ms`, 5],
-    ["Later median", base.median, head.median, (n) => `${fmt(n)} ms`, 5],
-    ["Server", base.server, head.server, (n) => `${fmt(n)} ms`, 5],
+    // name, base, PR, format, minimum % change, minimum absolute change
+    ["Total size", base.size?.total, head.size?.total, fmtSize, 5, 0],
+    ["HTML size", base.size?.html, head.size?.html, fmtSize, 5, 0],
+    ["First load", base.first, head.first, (n) => `${fmt(n)} ms`, 10, 5],
+    ["Later median", base.median, head.median, (n) => `${fmt(n)} ms`, 10, 5],
+    ["Server", base.server, head.server, (n) => `${fmt(n)} ms`, 5, 5],
   ];
-  for (const [name, before, after, show, minAbs] of measures) {
+  for (const [name, before, after, show, minPct, minAbs] of measures) {
     if (!before || after == null) continue;
-    if (Math.abs(after - before) <= minAbs || Math.abs(after - before) / before <= 0.05) continue;
+    if (Math.abs(after - before) <= minAbs || (Math.abs(after - before) / before) * 100 <= minPct) continue;
     (after > before ? increases : decreases).push(`| ${label} | ${name} | ${show(before)} | ${show(after)} | ${change(before, after)} |`);
   }
 }
@@ -190,6 +191,7 @@ const changes = (title, list) => {
   console.log(`\n${title}:\n`);
   console.log(list.length ? ["| Page | Measure | Base | PR | Change |", "| --- | --- | ---: | ---: | ---: |", ...list].join("\n") : "None");
 };
-changes("Increases (times: more than 5% and 5 ms; sizes: more than 5%)", increases);
-changes("Decreases (times: more than 5% and 5 ms; sizes: more than 5%)", decreases);
+const rules = "sizes: more than 5%; first load and later median: more than 10% and 5 ms; server: more than 5% and 5 ms";
+changes(`Increases (${rules})`, increases);
+changes(`Decreases (${rules})`, decreases);
 console.log(`\nLater requests per page per site: ${ROUNDS}`);
