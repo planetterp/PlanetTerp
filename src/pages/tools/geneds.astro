@@ -1,0 +1,181 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { genedCourses } from "@/lib/tools";
+
+// the search form posts its checked boxes here (e.g. FSAW=on&DSHS=on) and gets
+// the matching courses back as JSON
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  return Response.json({ data: await genedCourses([...form.keys()]) });
+}
+
+const site = Astro.url.origin;
+const description = "Search courses at UMD by general education requirements.";
+---
+<Layout title="Courses By GenEd | PlanetTerp" description={description}>
+  <Fragment slot="head">
+    <meta property="og:title" content="Courses By GenEd | PlanetTerp" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${site}/static/images/tools/geneds.png`} />
+    <meta property="og:image:alt" content='A screenshot of a page titled "Search Courses By Geneds". The page contains checkboxes of a list of general education requirements at the University of Maryland, such as DSHS (History and Social Sciences). Toward the bottom of the page a table can be seen listing courses, course titles, number of credits, average GPAs, and general education requirements fulfilled. For example, the title of ANTH265 is Anthropology of Global Health, it is 3 credits, and it has an average GPA of 3.62.' />
+    <meta property="og:url" content={`${site}/tools/geneds`} />
+    <link rel="stylesheet" type="text/css" href="/static/css/datatables.min.css" />
+    <style is:inline>
+      #table-container { width: 90%; margin: 0 auto; }
+      @media (min-width: 768px) {
+        .dataTables_filter { float: left !important; }
+        .dataTables_length { float: right !important; }
+      }
+      #header-name    { width: 10%; }
+      #header-title   { width: 50%; }
+      #header-credits { width: 10%; }
+      #header-gpa     { width: 15%; }
+      #header-geneds  { width: 15%; }
+    </style>
+  </Fragment>
+
+  <div class="tools-header">Search Courses By Geneds</div>
+
+  <div class="tools-article">
+    <p>This tool allows you to search for courses at the University of Maryland &mdash; College Park by General Education requirements. Course data includes all courses taught at UMD in the Fall and Spring from 2012 onwards.</p>
+
+    <p>The tool is not totally accurate; some courses fulfill General Education requirements such as DSHU <em>or</em> DSSP, which this tool considers as fulfilling both DSHU <em>and</em> DSSP. Verify which General Education requirements a course fulfills before registering.</p>
+  </div>
+
+  <h2 class="text-center">Categories</h2>
+
+  <form id="gened-search-form">
+    <div class="row" style="margin-left: 10px; margin-right: 10px;">
+      <div class="col-md-3">
+        <div class="card">
+          <div class="card-header card-header-gened"><h4>Fundamental Studies</h4></div>
+          <div class="card-body">
+            <div class="form-check">
+              <input class="form-check-input" name="FSAW" type="checkbox" id="FSAW">
+              <label class="form-check-label" for="FSAW">FSAW <small>(Academic Writing)</small></label>
+              </div>
+            <div class="form-check">
+              <input class="form-check-input" name="FSAR" type="checkbox" id="FSAR">
+              <label class="form-check-label" for="FSAR">FSAR <small>(Analytic Reasoning)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="FSMA" type="checkbox" id="FSMA">
+              <label class="form-check-label" for="FSMA">FSMA <small>(Math)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="FSOC" type="checkbox" id="FSOC">
+              <label class="form-check-label" for="FSOC">FSOC <small>(Oral Communications)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="FSPW" type="checkbox" id="FSPW">
+              <label class="form-check-label" for="FSPW">FSPW <small>(Professional Writing)</small></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card">
+          <div class="card-header card-header-gened"><h4>Distributive Studies</h4></div>
+          <div class="card-body">
+            <div class="form-check">
+              <input class="form-check-input" name="DSHS" type="checkbox" id="DSHS">
+              <label class="form-check-label" for="DSHS">DSHS <small>(History and Social Sciences)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="DSHU" type="checkbox" id="DSHU">
+              <label class="form-check-label" for="DSHU">DSHU <small>(Humanities)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="DSNS" type="checkbox" id="DSNS">
+              <label class="form-check-label" for="DSNS">DSNS <small>(Natural Sciences)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="DSNL" type="checkbox" id="DSNL">
+              <label class="form-check-label" for="DSNL">DSNL <small>(Natural Science Lab)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="DSSP" type="checkbox" id="DSSP">
+              <label class="form-check-label" for="DSSP">DSSP <small>(Scholarship in Practice)</small></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card">
+          <div class="card-header card-header-gened"><h4>Diversity</h4></div>
+          <div class="card-body">
+            <div class="form-check">
+              <input class="form-check-input" name="DVCC" type="checkbox" id="DVCC">
+              <label class="form-check-label" for="DVCC">DVCC <small>(Cultural Competency)</small></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" name="DVUP" type="checkbox" id="DVUP">
+              <label class="form-check-label" for="DVUP">DVUP <small>(Understanding Plural Societies)</small></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card">
+          <div class="card-header card-header-gened"><h4>Signature Courses</h4></div>
+          <div class="card-body">
+            <div class="form-check">
+              <input class="form-check-input" name="SCIS" type="checkbox" id="SCIS">
+              <label class="form-check-label" for="SCIS">SCIS <small>(I-Series)</small></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <br />
+
+    <div style="text-align: center;">
+      <button type="submit" class="btn btn-primary btn-lg">Search</button>
+    </div>
+  </form>
+
+  <br />
+
+  <div id="table-container">
+    <table id="geneds-table" class="table table-bordered">
+      <thead>
+        <tr>
+          <th id="header-name">Course</th>
+          <th id="header-title">Title</th>
+          <th id="header-credits"># Credits</th>
+          <th id="header-gpa">Average GPA</th>
+          <th id="header-geneds">Geneds</th>
+        </tr>
+      </thead>
+    </table>
+  </div>
+
+  <br />
+  <hr />
+
+  <div class="tools-article">
+    <p>Please note that average GPA is not a great metric for judging a course's difficulty. We believe students should not take a course based on which professor gives the highest grades. Of course, it is up to you; we do our best to provide the data to help you make an informed decision.</p>
+
+    <p>GPA calculations are done according to <a href="https://registrar.umd.edu/current/Policies/acadregs.html#plusminus" target="_blank">UMD's grade to quality points rules</a>. All withdrawals (W) are considered to be 0.0 quality points. "Other" grades are not factored into GPA calculation.</p>
+
+    <p class="pb-3">Data is not guaranteed to be correct. The source of the grade and course data can be found <a href="/about#credits">here</a>.</p>
+  </div>
+</Layout>
+
+<script>
+  import { DataTable } from "@/scripts/data-table";
+
+  const form = document.getElementById("gened-search-form") as HTMLFormElement;
+  let table: DataTable | undefined;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    table ??= new DataTable(document.getElementById("geneds-table") as HTMLTableElement, {
+      lengthMenu: [10, 20, 50, -1],
+      emptyText: "No available course matches those geneds",
+    });
+    const res = await fetch("/tools/geneds", { method: "POST", body: new FormData(form) });
+    table.setData(((await res.json()) as { data: (string | number | null)[][] }).data);
+  });
+</script>

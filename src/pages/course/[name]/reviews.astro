@@ -1,0 +1,44 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import ReviewsTable from "@/components/ReviewsTable.astro";
+import ReviewsControls from "@/components/reviews/ReviewsControls.astro";
+import AdminModals from "@/components/admin/AdminModals.astro";
+import { queryOne } from "@/lib/db";
+import { getReviews } from "@/lib/reviews";
+
+const name = Astro.params.name!;
+if (!/^[A-Za-z]{4}[\dA-Za-z]{3,6}\+?$/.test(name)) return Astro.rewrite("/404");
+if (name !== name.toUpperCase()) return Astro.redirect(`/course/${name.toUpperCase()}/reviews`);
+
+const course = await queryOne<{ id: number; name: string }>("SELECT id, name FROM home_course WHERE name = ?", [name]);
+if (!course) return Astro.rewrite("/404");
+
+const reviews = await getReviews({ courseId: course.id, status: "verified", order: "newest" });
+const professors = [...new Map(reviews.map((r) => [r.professor_id, r.professor_name])).entries()]
+  .sort((a, b) => a[1].localeCompare(b[1]))
+  .map(([value, label]) => ({ value, label }));
+const columns = Astro.locals.user?.isMod ? (["information", "review", "action"] as const) : (["information", "review"] as const);
+---
+<Layout title={`${course.name} | PlanetTerp`} description={`View reviews for ${course.name} at the University of Maryland — College Park.`}>
+  {Astro.locals.user?.isMod && <AdminModals />}
+  <br />
+  <div class="container">
+    <div class="row">
+      <div class="col">
+        <h1 class="text-center">Reviews for <strong><a href={`/course/${course.name}`}>{course.name}</a></strong></h1>
+      </div>
+    </div>
+  </div>
+
+  {reviews.length > 0 ? (
+    <ReviewsControls filterBy="professor-id" filterLabel="Professor Filter:" allLabel="All Professors" options={professors}>
+      <div id="reviews-table-container" class="px-3">
+        <ReviewsTable reviews={reviews} columns={[...columns]} emptyText="" />
+      </div>
+    </ReviewsControls>
+  ) : (
+    <div id="reviews-table-container" class="px-3">
+      <ReviewsTable reviews={[]} columns={["information", "review"]} emptyText="This course has not been reviewed yet. Why not be the first to do so?" />
+    </div>
+  )}
+</Layout>

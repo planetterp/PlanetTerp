@@ -1,0 +1,167 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import GradeGraph from "@/components/GradeGraph.astro";
+import ReviewsTable from "@/components/ReviewsTable.astro";
+import ReviewForm from "@/components/reviews/ReviewForm.astro";
+import ReviewsControls from "@/components/reviews/ReviewsControls.astro";
+import ProfessorModTools from "@/components/admin/ProfessorModTools.astro";
+import { query, queryOne } from "@/lib/db";
+import { professorGraphData, RECENT_SQL } from "@/lib/grades";
+import { createReview, getReviews } from "@/lib/reviews";
+import { validateReviewForm } from "@/lib/review-form";
+import { sendUpdatesWebhook } from "@/lib/webhook";
+import { pluralize } from "@/lib/text";
+
+type Professor = { id: number; name: string; slug: string; type: string };
+const findProfessor = (slug: string) =>
+  queryOne<Professor>("SELECT id, name, slug, type FROM home_professor WHERE status = 'verified' AND slug = ?", [slug]);
+
+// Submitting a review (the form posts back to this page)
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const professor = await findProfessor(String(form.get("slug") ?? Astro.params.slug));
+  if (!professor) return Response.json({ success: false, errors: { content: "Unknown professor." } }, { status: 404 });
+  const { errors, data } = await validateReviewForm(form);
+  if (Object.keys(errors).length) return Response.json({ success: false, errors });
+  const user = Astro.locals.user;
+  await createReview({
+    professorId: professor.id,
+    courseId: data.courseId,
+    userId: user?.id ?? null,
+    content: data.content,
+    rating: data.rating,
+    grade: data.grade,
+    anonymous: !!user && data.anonymous,
+  });
+  sendUpdatesWebhook(Astro.url.origin);
+  return Response.json({ success: true });
+}
+
+const professor = await findProfessor(Astro.params.slug!);
+if (!professor) return Astro.rewrite("/404");
+
+const [reviews, coursesTaught, coursesGraded] = await Promise.all([
+  getReviews({ professorId: professor.id, status: "verified", order: "newest" }),
+  query<{ name: string; is_recent: number }>(
+    `SELECT DISTINCT c.name, c.is_recent FROM home_course c
+       JOIN home_professor_course pc ON pc.course_id = c.id
+      WHERE pc.professor_id = ? ORDER BY c.name`,
+    [professor.id],
+  ),
+  query<{ name: string }>(
+    `SELECT DISTINCT c.name FROM home_grade g JOIN home_course c ON c.id = g.course_id
+      WHERE g.professor_id = ? AND ${RECENT_SQL()} ORDER BY c.name`,
+    [professor.id],
+  ),
+]);
+const gradedNames = coursesGraded.map((c) => c.name);
+const gradeData = await professorGraphData(professor.slug, gradedNames);
+const coursesReviewed = [...new Set(reviews.map((r) => r.course_name).filter((c): c is string => !!c))].sort();
+const recentCourses = coursesTaught.filter((c) => c.is_recent).map((c) => c.name);
+
+const numReviews = reviews.length;
+const averageRating = numReviews ? reviews.reduce((s, r) => s + r.rating, 0) / numReviews : null;
+const isMod = !!Astro.locals.user?.isMod;
+const typeLabel = professor.type; // "professor" | "TA"
+---
+<Layout
+  title={`${professor.name} | PlanetTerp`}
+  description={`View reviews and grade data for ${professor.name} at the University of Maryland — College Park.`}
+  charts={!!gradeData}
+>
+  <br />
+  <div class="container mw-100 px-5">
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-6 offset-md-1">
+        {isMod ? (
+          <ProfessorModTools professor={professor} />
+        ) : (
+          <h1 class="professor-header"><strong>{professor.name}</strong></h1>
+        )}
+
+        <h5 id="review-counter">{numReviews} {pluralize(numReviews, "review")}</h5>
+
+        {averageRating !== null && (
+          <div id="professor-stats">
+            <h5>Average rating: <span id="professor_rating">{averageRating.toFixed(2)}</span></h5>
+            <span style="white-space: nowrap;">
+              {Array.from({ length: Math.trunc(averageRating) }, () => <><i class="fas fa-star fa-2x"></i>{" "}<i class="far fa-star fa-2x"></i>{" "}</>)}
+              <style set:html={`i.fas.fa-star.professor-rating:after { width: ${(100 - 100 * (averageRating % 1)).toFixed(2)}%; left: ${(100 * (averageRating % 1)).toFixed(2)}%; }`} />
+              {Math.trunc(averageRating) !== 5 && (
+                <>
+                  <i class="fas fa-star fa-2x professor-rating"></i>{" "}<i class="far fa-star fa-2x professor-rating"></i>{" "}
+                  {Array.from({ length: 4 - Math.trunc(averageRating) }, () => <i class="far fa-star fa-2x"></i>)}
+                </>
+              )}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div class="mt-2 col-xs-6 col-md-4 offset-xs-4 offset-md-1">
+        {recentCourses.length > 0 && (
+          <>
+            This {typeLabel} has taught:{" "}
+            {recentCourses.map((c, i) => <><a href={`/course/${c}`}>{c}</a>{i < recentCourses.length - 1 && ","} </>)}
+          </>
+        )}
+        <br />
+        {gradeData && (
+          <div class="text-center">
+            <button id="grades-button" class="btn btn-primary btn-sm btn-info mt-3" data-toggle="modal" data-target="#grades-modal">View grade data for this {typeLabel}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <div class="review-container mb-3" style="text-align: center;">
+    <button id="review-btn" class="btn btn-primary">Review this {typeLabel}</button>
+    <div id="review-form-container" style="display: none;">
+      <ReviewForm type="review" action={`/professor/${professor.slug}`} slug={professor.slug} courses={coursesTaught.map((c) => c.name)} />
+    </div>
+  </div>
+
+  {numReviews > 0 ? (
+    <ReviewsControls filterBy="course" allLabel="All Courses" options={coursesReviewed.map((c) => ({ value: c, label: c }))}>
+      <div id="reviews-table-container" class="px-3">
+        <ReviewsTable reviews={reviews} columns={isMod ? ["information", "review", "action"] : ["information", "review"]} emptyText="" />
+      </div>
+    </ReviewsControls>
+  ) : (
+    <div id="reviews-table-container" class="px-3">
+      <ReviewsTable reviews={[]} columns={["information", "review"]} emptyText="This instructor has not been reviewed yet. Why not be the first to do so?" />
+    </div>
+  )}
+
+  {gradeData && (
+    <div class="modal fade" id="grades-modal" tabindex="-1" role="dialog" aria-labelledby="grades-modal-label">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h4 class="modal-title" id="grades-modal-label">Grades</h4>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+              <span aria-hidden="true" style="float: left">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body text-center">
+            <GradeGraph title={`${professor.name} Grade Distribution`} gradeData={gradeData} lookupByCourses={gradedNames} mobileSquare />
+          </div>
+        </div>
+      </div>
+    </div>
+  )}
+</Layout>
+
+
+<script>
+  const btn = document.getElementById("review-btn")!;
+  const container = document.getElementById("review-form-container")!;
+  let open = false;
+  btn.addEventListener("click", () => {
+    open = !open;
+    btn.style.animation = `${open ? "opening" : "closing"} 0.5s linear forwards`;
+    container.style.display = open ? "grid" : "none";
+    if (open) container.querySelector("review-form")?.dispatchEvent(new Event("review-form:shown"));
+  });
+</script>

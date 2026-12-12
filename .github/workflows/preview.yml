@@ -1,0 +1,82 @@
+# Puts each PR's branch and the branch it merges into on the preview server
+# (https://<branch>.<PREVIEW_DOMAIN>), comments on the PR with how speed changed,
+# then removes both sites.
+#
+# The PR's code only runs in the build job, which has no secrets. The deploy job
+# has the SSH key, so it runs nothing from the PR: its scripts come from the base
+# branch and it only uploads the built files.
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha }}", path: head }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.ref }}", path: base }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # build each branch that has the Astro app; tar keeps node_modules' symlinks
+      - run: |
+          mkdir built
+          for side in head base; do
+            grep -qs '"astro"' "$side/package.json" || continue
+            (cd "$side" && npm ci && npm run build && npm prune --omit=dev)
+            tar -czf "built/$side.tgz" -C "$side" dist node_modules package.json
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: built, path: built, retention-days: 1, if-no-files-found: ignore }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    # one deploy at a time on the preview server
+    concurrency: preview-server
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # repository variables: the preview server's address, its SSH user, and the
+      # domain previews are served under (https://<branch>.<PREVIEW_DOMAIN>)
+      PREVIEW_HOST: ${{ vars.PREVIEW_HOST }}
+      PREVIEW_USER: ${{ vars.PREVIEW_USER }}
+      PREVIEW_DOMAIN: ${{ vars.PREVIEW_DOMAIN }}
+    steps:
+      # scripts from the base branch only, never the PR's
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.ref }}", path: trusted }
+      - uses: actions/download-artifact@v4
+        with: { name: built, path: built }
+        continue-on-error: true
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          SSH_KEY: ${{ secrets.PREVIEW_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$PREVIEW_HOST" >> ~/.ssh/known_hosts
+      - env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [ ! -f trusted/deploy/previews/deploy.sh ] || [ ! -f built/head.tgz ] || [ ! -f built/base.tgz ]; then
+            echo "\`$BASE_REF\` doesn't have the Astro app and preview deploys yet, so there's no speed comparison." > comment.md
+            exit 0
+          fi
+          for side in head base; do mkdir "built/$side" && tar -xzf "built/$side.tgz" -C "built/$side"; done
+          bash trusted/deploy/previews/deploy.sh built/head "$HEAD_REF" built/base "$BASE_REF"
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = require("fs").readFileSync("comment.md", "utf8");
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });

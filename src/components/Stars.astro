@@ -1,0 +1,8 @@
+---
+// Each filled star is a solid + outline pair; stylesheet.css's "star code"
+// overlays them.
+interface Props { rating: number }
+const { rating } = Astro.props;
+---
+{Array.from({ length: rating }, () => <><i class="fas fa-star" style="margin-top: 4px;"></i>{"\n"}<i class="far fa-star"></i>{"\n"}</>)}
+{Array.from({ length: 5 - rating }, () => <><i class="far fa-star"></i>{"\n"}</>)}

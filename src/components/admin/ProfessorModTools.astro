@@ -1,0 +1,70 @@
+---
+// Mod-only header for /professor/[slug]: edit, merge, unverify
+import AdminModals from "./AdminModals.astro";
+import { queryOne } from "@/lib/db";
+import { formatDate } from "@/lib/reviews";
+
+interface Props { professor: { id: number; name: string; slug: string; type: string } }
+const { professor } = Astro.props;
+const row = await queryOne<{ created_at: Date }>("SELECT created_at FROM home_professor WHERE id = ?", [professor.id]);
+---
+<div class="professor-header">
+  <h1 class="d-flex align-items-start">
+    <span id="professor-name"><strong>{professor.name}</strong></span>
+    <i class="fas fa-pencil-alt pl-3 pt-2 admin-tool-icon" role="button" title="Edit" data-toggle="modal" data-target="#edit-professor-modal"></i>
+    <i class="fas fa-people-arrows pl-3 pt-2 admin-tool-icon" role="button" title="Merge" data-merge-subject-id={professor.id} data-merge-subject-name={professor.name}></i>
+  </h1>
+</div>
+
+<div class="modal fade" id="edit-professor-modal" tabindex="-1" aria-labelledby="edit-professor-label">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="edit-professor-label">Viewing info for <b>{professor.name}</b>. Click a field to edit its contents then click update to save your changes.</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true" style="float: left">&times;</span>
+        </button>
+      </div>
+      <form class="modal-body" id="edit-professor-form">
+        <input type="hidden" name="id_" value={professor.id} />
+        <div class="form-row">
+          <div class="form-group col-md-8">
+            <label for="edit_name">Name</label>
+            <input class="form-control" id="edit_name" name="name" value={professor.name} />
+            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="name"></div>
+          </div>
+          <div class="form-group col-md-4">
+            <label for="edit_slug">Slug</label>
+            <input class="form-control" id="edit_slug" name="slug" value={professor.slug} />
+            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="slug"></div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group col-md-4">
+            <label for="edit_type">Type</label>
+            <select class="select custom-select" id="edit_type" name="type">
+              <option value="professor" selected={professor.type === "professor"}>Professor</option>
+              <option value="TA" selected={professor.type === "TA"}>TA</option>
+            </select>
+            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="type"></div>
+          </div>
+          <div class="form-group col-md-4">
+            <label>Date Created</label>
+            <input class="form-control" disabled value={row ? formatDate(row.created_at) : ""} />
+          </div>
+          <div class="form-group col-md-4">
+            <label>ID</label>
+            <input class="form-control" disabled value={professor.id} />
+          </div>
+        </div>
+        <div class="btn-group mt-3 float-right">
+          <button type="submit" class="btn btn-success" id="update-professor">Update</button>
+          <button type="button" class="btn btn-primary" id="merge-professor" data-merge-subject-id={professor.id} data-merge-subject-name={professor.name}>Merge</button>
+          <button type="button" class="btn btn-danger" data-professor-action="pending" data-professor-id={professor.id}>Unverify</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<AdminModals />

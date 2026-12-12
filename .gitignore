@@ -8,3 +8,6 @@ static/documents/
 config.py
 rejected_imports.csv
 static_root/
+node_modules/
+dist/
+.astro/

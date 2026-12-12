@@ -1,0 +1,205 @@
+---
+import AddProfessorModal from "@/components/AddProfessorModal.astro";
+import { queryOne } from "@/lib/db";
+
+interface Props {
+  title: string;
+  description?: string;
+  /** load Chart.js (v2, as before) */
+  charts?: boolean;
+}
+
+const {
+  title,
+  description = "PlanetTerp is a website designed to help students at the University of Maryland — College Park make informed decisions.",
+  charts = false,
+} = Astro.props;
+const { user, colorScheme } = Astro.locals;
+const dark = colorScheme === "dark";
+const adsEnabled = (process.env.ADS_ENABLED ?? import.meta.env.ADS_ENABLED) === "true";
+
+let unverifiedCount = 0;
+if (user?.isMod) {
+  const row = await queryOne<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM home_professor WHERE status = 'pending')
+          + (SELECT COUNT(*) FROM home_review WHERE status = 'pending') AS n`,
+  );
+  unverifiedCount = row?.n ?? 0;
+}
+const next = encodeURIComponent(Astro.url.pathname);
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="en" data-color-scheme={colorScheme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no" />
+    <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico" />
+    {adsEnabled && (
+      <script is:inline async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8981508768288124" crossorigin="anonymous"></script>
+    )}
+
+    <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/static/css/jquery-ui-1.12.1.min.css" />
+    <link rel="stylesheet" href="/static/css/jquery-autocomplete.css" />
+    <link rel="stylesheet" href="/static/css/progressbar.css" />
+    <link rel="stylesheet" href="/static/fontawesome-5.15.3/css/all.min.css" />
+    <!-- must come after other css so we override them when specificity is equal -->
+    <link rel="stylesheet" href="/static/css/stylesheet.css" />
+    {dark && <link rel="stylesheet" href="/static/css/darktheme.css" />}
+    {charts && <script is:inline src="/static/js/chart.min.js"></script>}
+
+    <slot name="head" />
+
+    <meta property="og:type" content="website" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "G-61QKXSX5JG");
+      // track outbound clicks
+      document.addEventListener("click", (e) => {
+        const a = e.target instanceof Element && e.target.closest("a");
+        if (a && a.host !== window.location.host) {
+          gtag("event", "click", { event_category: "outbound", event_label: a.href, transport_type: "beacon" });
+        }
+      });
+    </script>
+  </head>
+
+  <body>
+    <div id="canvas-wrapper">
+      <div id="navbar-wrapper" class="fixed-top">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+          <a class="navbar-brand p-0" href="/" title="Home"><img src="/static/images/logo.png" class="logo" alt="PlanetTerp's logo. The logo is a circle with a blue background and light green blots appearing on it. The word 'TERP' is in dark green in the middle." /></a>
+          <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#site-navbar" aria-controls="site-navbar" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="site-navbar">
+            <ul class="navbar-nav mr-auto">
+              <li class="nav-item"><a class="nav-link" href="/about" title="About">About</a></li>
+              <li class="nav-item"><a class="nav-link" href="/grades" title="Grades">Grades</a></li>
+              <li class="nav-item"><a class="nav-link" href="/tools" title="Tools">Tools</a></li>
+              <li class="nav-item" title="API"><a class="nav-link" href="/api">API</a></li>
+              <li class="nav-item" title="GitHub"><a class="nav-link" href="https://github.com/planetterp/planetterp" target="_blank">GitHub</a></li>
+              <li class="nav-item">
+                <a class="nav-link" href="#" title="Add Professor/TA" data-toggle="modal" data-target="#add-professor-modal" style="color: #9af99a;">Add Professor/TA</a>
+              </li>
+            </ul>
+
+            <ul class="navbar-nav navbar-right mr-3">
+              {user?.isMod && (
+                <li class="nav-item">
+                  <a style="color: #ffc107;" class="nav-link" href="/admin#reviews" title="Admin Page">
+                    <span id="unverified_count" class="badge badge-pill badge-warning">{unverifiedCount}</span>{" "}
+                    Admin Panel
+                  </a>
+                </li>
+              )}
+              <li class="nav-item mr-3">
+                {user ? (
+                  <div class="dropdown">
+                    <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdown-menu-button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" style="border: none;">{user.username}</button>
+                    <div class="dropdown-menu" aria-labelledby="dropdown-menu-button" role="menu">
+                      <a class="dropdown-item" href="/profile">Your Reviews</a>
+                      <a class="dropdown-item" href="/profile#settings" data-profile-settings>Settings</a>
+                      <a class="dropdown-item" href={`/logout?next=${next}`}>Logout</a>
+                    </div>
+                  </div>
+                ) : (
+                  <a class="nav-link" href={`/login?next=${next}`} title="Login / Register">Login / Register</a>
+                )}
+              </li>
+              <li class="nav-item">
+                <form class="form-inline" id="header-search-form" action="/search">
+                  <label for="header-search" style="display: none;">Search for a professor or course</label>
+                  <input id="header-search" class="form-control" type="search" name="query" placeholder="Search..." aria-label="Search for a course, professor, or teaching assistant" data-autocomplete="professor,course" data-autocomplete-action="navigate" />
+                  <button class="btn btn-primary" type="submit">Search</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      {dark && <canvas id="navbar-canvas"></canvas>}
+    </div>
+
+    <AddProfessorModal />
+
+    <br /><br /><br />
+
+    <div id="content">
+      <slot />
+    </div>
+
+    <footer id="page-footer" class="text-center w-100">
+      <div class="footer-color">
+        <span class="set-color-scheme" id="color-scheme-light" data-scheme="light" title="Set color scheme to light."></span>{" "}
+        <span class="set-color-scheme" id="color-scheme-dark" data-scheme="dark" title="Set color scheme to dark."></span>
+      </div>
+      <div style="position: relative; top: 15px;" class="copyright-text">
+        Copyright &copy; 2017 &mdash; {year} PlanetTerp
+        <div class="footer-info">
+          <a href="/privacypolicy">Privacy Policy</a> | <a href="/termsofuse">Terms of Use</a>
+        </div>
+      </div>
+    </footer>
+
+    {dark && charts && <script is:inline>Chart.defaults.global.defaultFontColor = "white";</script>}
+
+    <script>
+      // Bootstrap 4 + jQuery; registers the data-toggle API on every page
+      import $ from "@/scripts/bootstrap";
+      import { attachAll } from "@/scripts/autocomplete";
+
+      attachAll();
+      $('[data-toggle="tooltip"]').tooltip();
+
+      // close buttons on alerts that Bootstrap's data-dismiss doesn't handle
+      document.querySelectorAll<HTMLElement>(".alert .close:not([data-dismiss])").forEach((btn) =>
+        btn.addEventListener("click", () => btn.parentElement?.classList.add("d-none")),
+      );
+
+      // trim whitespace (matches autocomplete)
+      const headerForm = document.getElementById("header-search-form") as HTMLFormElement | null;
+      headerForm?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const q = (document.getElementById("header-search") as HTMLInputElement).value.trim();
+        window.location.href = `/search?${new URLSearchParams({ query: q })}`;
+      });
+
+      document.querySelectorAll<HTMLElement>(".set-color-scheme").forEach((el) =>
+        el.addEventListener("click", async () => {
+          await fetch("/set_color_scheme", { method: "POST", body: new URLSearchParams({ scheme: el.dataset.scheme! }) });
+          location.reload();
+        }),
+      );
+
+      // Settings link should switch tabs even when already on /profile
+      document.querySelector("[data-profile-settings]")?.addEventListener("click", () => {
+        if (location.pathname === "/profile") {
+          location.hash = "settings";
+          location.reload();
+        }
+      });
+
+      // "stars" in the navbar for the dark color scheme
+      const canvas = document.getElementById("navbar-canvas") as HTMLCanvasElement | null;
+      const navbar = document.getElementById("navbar-wrapper");
+      if (canvas && navbar) {
+        canvas.width = navbar.offsetWidth;
+        canvas.height = navbar.offsetHeight;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "rgba(255,255,255,1)";
+        for (let x = 0; x < canvas.width; x++)
+          for (let y = 0; y < canvas.height; y++) if (Math.random() <= 0.003) ctx.fillRect(x, y, 1, 1);
+      }
+    </script>
+  </body>
+</html>

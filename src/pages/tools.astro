@@ -1,0 +1,70 @@
+---
+import Layout from "@/layouts/Layout.astro";
+
+const tools = [
+  {
+    href: "/tools/demographics",
+    image: "raceandethnicity.png",
+    title: "40 Years of Race & Ethnicity",
+    alt: "A screenshot of a graph showing the demographic breakdown by race and ethnicity of undergraduates at the University of Maryland, College Park from 1975 until 2016. Over time, the percentage of white students decreases.",
+  },
+  {
+    href: "/tools/popularcourses",
+    image: "popularcourses.png",
+    title: "Popular Courses",
+    alt: "A screenshot of a doughnut chart that displays the most popular courses at the University of Maryland, College Park. A user can enter a search term to see the most popular courses containing that term.",
+  },
+  {
+    href: "/tools/coursedifficulty",
+    image: "coursedifficulty.png",
+    title: "Course Difficulty",
+    alt: 'A screenshot of a page titled "Easiest & Hardest Courses & Departments at UMD". UMD stands for University of Maryland. There are two tables with headers "Difficulty by department" and "Difficulty by course". These list each department and course on PlanetTerp as well as their average GPA and the number of students in each.',
+  },
+  {
+    href: "/tools/geneds",
+    image: "geneds.png",
+    title: "Search Courses By Geneds",
+    alt: 'A screenshot of a page titled "Search Courses By General Education Requirements". The page contains checkboxes of a list of general education requirements, such as DSHS (History and Social Sciences). Toward the bottom of the page a table can be seen listing courses, course titles, number of credits, and average GPAs. For example, the title of ANTH265 is Anthropology of Global Health, it is 3 credits, and it has an average GPA of 3.62.',
+  },
+  {
+    href: "/tools/gradeinflation",
+    image: "gradeinflation.png",
+    title: "Grade Inflation",
+    alt: 'A screenshot of a page titled "Grade Inflation at UMD". The page contains a chart that allows users to input a department or course. After the user searches, a chart appears that shows the average GPA for that department or course from 1998 until 2019.',
+  },
+  {
+    href: "/tools/statistics",
+    image: "stats.png",
+    title: "PlanetTerp Statistics",
+    alt: "A screenshot of a page that has statistics about PlanetTerp. The screenshot has a graph titled 'Review Count by Rating'. The most popular rating is 5 stars, of which there are 7,281 reviews, followed by 4, 1, 3, and 2 stars.",
+  },
+];
+---
+<Layout title="Tools | PlanetTerp" description="Various tools relating to the University of Maryland — College Park.">
+  <style slot="head" is:inline>
+    #header { text-align: center; }
+    #graph-wrapper { height: 100vh; width: 100vw; }
+    .fit-contain { object-fit: contain; }
+    .width-constrained { min-width: 18rem; max-width: 30rem; }
+    @media (max-width: 800px) {
+      img { width: 100%; height: 300px; }
+    }
+  </style>
+
+  <br />
+  <h1 id="header">Tools</h1>
+
+  <div class="tools-article">
+    <p class="text-center">This page contains all of the tools on PlanetTerp. It will be updated as we add more.</p>
+    <div class="card-deck justify-content-center">
+      {tools.map((t) => (
+        <a href={t.href} class="width-constrained mb-4 card">
+          <img class="card-img-bottom fit-contain" src={`/static/images/tools/${t.image}`} height="300" alt={t.alt} />
+          <div class="card-body">
+            <h5 class="card-title text-center">{t.title}</h5>
+          </div>
+        </a>
+      ))}
+    </div>
+  </div>
+</Layout>

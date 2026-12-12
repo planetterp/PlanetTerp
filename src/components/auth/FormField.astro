@@ -1,0 +1,60 @@
+---
+// A text input with the live site's form markup (form-group wrapper, label
+// with * when required, field_class div, help text), followed by a
+// "<name>_errors" div. src/scripts/auth-forms.ts fills in the error and toggles is-invalid.
+interface Props {
+  name: string;
+  id?: string;
+  label?: string;
+  type?: astroHTML.JSX.HTMLInputTypeAttribute;
+  placeholder?: string;
+  value?: string | null;
+  required?: boolean;
+  disabled?: boolean;
+  help?: string;
+  autocomplete?: string;
+  maxlength?: number;
+  /** extra classes on the form-group div */
+  wrapperClass?: string;
+  labelClass?: string;
+  fieldClass?: string;
+  /** input class, e.g. "textinput textInput" or "emailinput" */
+  inputClass?: string;
+  /** extra classes on the error div */
+  errorClass?: string;
+  /** id of the error div; defaults to "<name>_errors" */
+  errorId?: string;
+  /** server-side error (escaped HTML) */
+  error?: string;
+}
+const {
+  name, id = `id_${name}`, label, type = "text", placeholder, value, required = false, disabled = false,
+  help, autocomplete, maxlength, wrapperClass, labelClass, fieldClass, errorClass, error,
+  inputClass = type === "email" ? "emailinput" : "textinput textInput",
+  errorId = `${name}_errors`,
+} = Astro.props;
+---
+<div id={`div_id_${name}`} class:list={["form-group", wrapperClass]}>
+  {label && (
+    <label for={id} class:list={[labelClass, { requiredField: required }]}>
+      {label}{required && <span class="asteriskField">*</span>}
+    </label>
+  )}
+  <div class={fieldClass}>
+    <input
+      type={type}
+      name={name}
+      maxlength={maxlength}
+      placeholder={placeholder}
+      value={value ?? undefined}
+      id={id}
+      class:list={[inputClass, "form-control", { "is-invalid": !!error }]}
+      required={required}
+      disabled={disabled}
+      autocomplete={autocomplete}
+      aria-describedby={help ? `hint_id_${name}` : undefined}
+    />
+    {help && <small id={`hint_id_${name}`} class="form-text text-muted">{help}</small>}
+  </div>
+</div>
+<div id={errorId} data-error-for={name} class:list={["invalid-feedback", errorClass, { "d-block": !!error }]} style="font-size: 15px" set:html={error ?? ""} />
