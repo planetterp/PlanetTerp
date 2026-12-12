@@ -167,4 +167,29 @@ for (const { label, path, base, head } of rows) {
   lines.push(`| ${page} | ${fmtSize(base.size.total)} | ${fmtSize(head.size.total)} | ${change(base.size.total, head.size.total)} | ${fmtSize(base.size.html)} | ${fmtSize(head.size.html)} | ${change(base.size.html, head.size.html)} | ${fmt(base.first)} ms | ${fmt(head.first)} ms | ${change(base.first, head.first)} | ${fmt(base.median)} ms | ${fmt(head.median)} ms | ${change(base.median, head.median)} | ${serverCells(base.server, head.server)} |`);
 }
 console.log(lines.join("\n"));
+
+// times that changed by more than 5% and more than 5 ms, and sizes that changed by more than 5%
+const increases = [];
+const decreases = [];
+for (const { label, base, head } of rows) {
+  if (base.bad.length || head.bad.length) continue;
+  const measures = [
+    ["Total size", base.size?.total, head.size?.total, fmtSize, 0],
+    ["HTML size", base.size?.html, head.size?.html, fmtSize, 0],
+    ["First load", base.first, head.first, (n) => `${fmt(n)} ms`, 5],
+    ["Later median", base.median, head.median, (n) => `${fmt(n)} ms`, 5],
+    ["Server", base.server, head.server, (n) => `${fmt(n)} ms`, 5],
+  ];
+  for (const [name, before, after, show, minAbs] of measures) {
+    if (!before || after == null) continue;
+    if (Math.abs(after - before) <= minAbs || Math.abs(after - before) / before <= 0.05) continue;
+    (after > before ? increases : decreases).push(`| ${label} | ${name} | ${show(before)} | ${show(after)} | ${change(before, after)} |`);
+  }
+}
+const changes = (title, list) => {
+  console.log(`\n${title}:\n`);
+  console.log(list.length ? ["| Page | Measure | Base | PR | Change |", "| --- | --- | ---: | ---: | ---: |", ...list].join("\n") : "None");
+};
+changes("Increases (times: more than 5% and 5 ms; sizes: more than 5%)", increases);
+changes("Decreases (times: more than 5% and 5 ms; sizes: more than 5%)", decreases);
 console.log(`\nLater requests per page per site: ${ROUNDS}`);
