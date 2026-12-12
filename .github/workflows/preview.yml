@@ -1,6 +1,6 @@
 # Puts each PR's branch and the branch it merges into on the preview server
-# (https://<branch>.<PREVIEW_DOMAIN>), comments on the PR with how speed changed,
-# then removes both sites.
+# (https://new.<PREVIEW_DOMAIN> and https://old.<PREVIEW_DOMAIN>), comments on the
+# PR with how speed changed, then removes both sites.
 #
 # The PR's code only runs in the build job, which has no secrets. The deploy job
 # has the SSH key, so it runs nothing from the PR: its scripts come from the base
@@ -33,6 +33,8 @@ jobs:
             (cd "$side" && npm ci && npm run build && npm prune --omit=dev)
             tar -czf "built/$side.tgz" -C "$side" dist node_modules package.json
           done
+          # the commits compared, for the comment
+          for side in head base; do git -C "$side" rev-parse HEAD > "built/$side.sha"; done
       - uses: actions/upload-artifact@v4
         with: { name: built, path: built, retention-days: 1, if-no-files-found: ignore }
 
@@ -46,7 +48,7 @@ jobs:
       pull-requests: write
     env:
       # repository variables: the preview server's address, its SSH user, and the
-      # domain previews are served under (https://<branch>.<PREVIEW_DOMAIN>)
+      # domain previews are served under (https://new.<PREVIEW_DOMAIN>)
       PREVIEW_HOST: ${{ vars.PREVIEW_HOST }}
       PREVIEW_USER: ${{ vars.PREVIEW_USER }}
       PREVIEW_DOMAIN: ${{ vars.PREVIEW_DOMAIN }}
@@ -77,5 +79,12 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const body = require("fs").readFileSync("comment.md", "utf8");
+            const fs = require("fs");
+            let body = fs.readFileSync("comment.md", "utf8");
+            // say which commits were compared, since each push adds a new comment
+            const sha = (side) => (fs.existsSync(`built/${side}.sha`) ? fs.readFileSync(`built/${side}.sha`, "utf8").trim() : null);
+            const link = (s) => `[\`${s.slice(0, 7)}\`](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/commit/${s})`;
+            const [head, base] = [sha("head"), sha("base")];
+            const pr = context.payload.pull_request;
+            if (head && base) body = `Compared ${link(head)} (\`${pr.head.ref}\`) with ${link(base)} (\`${pr.base.ref}\`)\n\n${body}`;
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
