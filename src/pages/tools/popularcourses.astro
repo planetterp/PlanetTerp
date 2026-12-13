@@ -1,0 +1,169 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { popularCourses } from "@/lib/tools";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const search = form.get("department");
+  if (typeof search !== "string") return new Response("Invalid search.", { status: 400 });
+  if (search.length < 3) return new Response("Your search must be at least 3 characters.", { status: 400 });
+  const result = await popularCourses(search);
+  if (!result[0].length) return new Response("No results.", { status: 400 });
+  return Response.json(result);
+}
+
+const site = Astro.url.origin;
+const description = "A tool that lets you search for the most popular courses at the University of Maryland — College Park.";
+---
+<Layout title="Popular Courses | PlanetTerp" description={description} charts>
+  <Fragment slot="head">
+    <script is:inline src="/static/js/chart.piecelabel.min.js"></script>
+    <meta property="og:title" content="Popular Courses at UMD | PlanetTerp" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${site}/static/images/tools/popularcourses.png`} />
+    <meta property="og:image:alt" content="A screenshot of a doughnut chart displaying the most popular Computer Science courses at the University of Maryland, College Park. The most popular course is CMSC131." />
+    <meta property="og:url" content={`${site}/tools/popularcourses`} />
+    <style is:inline>
+      #popular-search { width: 200px; }
+      .course-search-button { margin-left: 5px; }
+      .alert { width: 282px; }
+      #courses-wrapper {
+        height: 85vh;
+        width: 85vw;
+        display: none;
+      }
+    </style>
+  </Fragment>
+
+  <div class="tools-header">Popular Courses</div>
+
+  <div class="tools-article">
+    <p>This page lets you search for the most popular courses at the University of Maryland &mdash; College Park. You can search for an entire department (e.g. "MATH" for all math courses), the most popular xxx-level courses (e.g. "PHYS4" for all 400-level physics courses), or for a course with a certain number across all departments (e.g. "101" for all courses with the number 101 in them).</p>
+
+    <p>You can click on any course in the chart to go to its page, which includes professor reviews and grade distributions.</p>
+
+    <form method="POST" id="popular-search-form" class="form-inline">
+      <input type="text" class="form-control" id="popular-search" placeholder="Search..." name="department" />
+      <button type="submit" class="btn btn-primary course-search-button">Search</button>
+    </form>
+    <div id="popular-search-form-error"></div>
+  </div>
+
+  <div id="courses-wrapper" class="mx-auto">
+    <canvas id="courses" aria-label="A doughnut chart that displays the most popular courses at the University of Maryland, College Park. A user can enter a search term to see the most popular courses containing that term."></canvas>
+  </div>
+
+  <hr />
+
+  <div class="tools-article">
+    <p>Course popularity is determined by the number of students who have received a grade for each course.</p>
+
+    <p class="pb-3">Data is not guaranteed to be correct. The source of the grade data can be found <a href="/about#credits">here</a>.</p>
+  </div>
+</Layout>
+
+<script>
+  import { showToolError } from "@/scripts/tools";
+  declare const Chart: any;
+
+  const input = document.getElementById("popular-search") as HTMLInputElement;
+  const wrapper = document.getElementById("courses-wrapper")!;
+  const errors = document.getElementById("popular-search-form-error")!;
+  const canvas = document.getElementById("courses") as HTMLCanvasElement;
+
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // from https://stackoverflow.com/a/2450976/2150542
+  function shuffle<T>(array: T[]): T[] {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  // "type" example searches into the placeholder until the user types something
+  async function typePlaceholders(values: string[]) {
+    let last: string | undefined;
+    while (true) {
+      shuffle(values);
+      // don't show the same example twice in a row
+      while (last === values[0]) shuffle(values);
+      for (const s of values) {
+        for (let j = 0; j <= s.length; j++) {
+          input.placeholder = s.substring(0, j);
+          await sleep(50);
+        }
+        for (let j = 1; j <= 3; j++) {
+          input.placeholder += "|";
+          await sleep(500);
+          input.placeholder = input.placeholder.slice(0, -1);
+          if (j !== 3) await sleep(500);
+        }
+        for (let j = input.placeholder.length; j >= 0; j--) {
+          input.placeholder = input.placeholder.substring(0, j);
+          await sleep(50);
+        }
+        if (input.value !== "") {
+          input.placeholder = "";
+          return;
+        }
+        last = s;
+      }
+    }
+  }
+  typePlaceholders(["CMSC4", "101", "ENGL", "GEOL1", "CPS", "NAVY", "400", "CLAS"]);
+
+  function randomColors(n: number): string[] {
+    const colors: string[] = [];
+    let hue = Math.floor(Math.random() * 361);
+    for (let i = 0; i < n; i++) {
+      colors.push(`hsl(${hue}, 100%, 50%)`);
+      let increment = Math.floor(Math.random() * 101) + 40;
+      // skip yellow
+      if (hue + increment > 44 && hue + increment < 73) increment = Math.floor(Math.random() * 101) + 40;
+      hue = hue + increment > 360 ? hue + increment - 360 : hue + increment;
+    }
+    return colors;
+  }
+
+  let graph: any;
+  document.getElementById("popular-search-form")!.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    wrapper.style.display = "none";
+    errors.replaceChildren();
+    graph?.destroy();
+
+    const res = await fetch("/tools/popularcourses", { method: "POST", body: new URLSearchParams({ department: input.value }) });
+    if (!res.ok) {
+      showToolError(errors, await res.text());
+      return;
+    }
+    const [counts, names] = (await res.json()) as [number[], string[]];
+    wrapper.style.display = "block";
+    graph = new Chart(canvas.getContext("2d"), {
+      type: "pie",
+      data: { datasets: [{ data: counts, backgroundColor: randomColors(counts.length) }], labels: names },
+      options: {
+        legend: { display: false },
+        hover: {
+          onHover(this: any, event: any) {
+            // pointer cursor over a slice, since slices are clickable
+            event.target.style.cursor = this.getElementAtEvent(event).length > 0 ? "pointer" : "default";
+          },
+        },
+        pieceLabel: {
+          render: (args: any) => (args.percentage > 2 ? `${args.label}: ${args.percentage}%` : undefined),
+          fontColor: "#ffffff",
+        },
+        responsive: true,
+        maintainAspectRatio: false,
+      },
+    });
+  });
+
+  canvas.addEventListener("click", (e) => {
+    const active = graph?.getElementAtEvent(e);
+    if (active?.length) window.open(`/course/${active[0]._model.label}`);
+  });
+</script>

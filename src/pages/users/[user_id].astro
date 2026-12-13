@@ -1,0 +1,33 @@
+---
+// Mods can view another user's reviews.
+import Layout from "@/layouts/Layout.astro";
+import ReviewsTable from "@/components/ReviewsTable.astro";
+import { queryOne } from "@/lib/db";
+import { loginUrl } from "@/lib/auth";
+import { getReviews } from "@/lib/reviews";
+
+const param = Astro.params.user_id!;
+if (!/^[0-9]+$/.test(param)) return Astro.rewrite("/404");
+const userId = Number(param);
+
+// mods only: anonymous users go to login, others get a 403
+const viewer = Astro.locals.user;
+if (!viewer) return Astro.redirect(loginUrl(Astro.url));
+if (!viewer.isMod) return new Response("<h1>403 Forbidden</h1>", { status: 403, headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+// if a user clicks on a link to their own profile, show them their own view
+if (userId === viewer.id) return Astro.redirect("/profile");
+
+const owner = await queryOne<{ id: number; username: string }>("SELECT id, username FROM home_user WHERE id = ?", [userId]);
+if (!owner) return Astro.rewrite("/404");
+
+const reviews = await getReviews({ userId: owner.id, order: "oldest" });
+---
+<Layout title={`${owner.username} | PlanetTerp`} description={`View ${owner.username}'s profile.`}>
+  <br />
+
+  <h1 class="text-center my-4">{owner.username}'s Reviews</h1>
+  <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; min-width: 600px; overflow-x: auto;">
+    <ReviewsTable reviews={reviews} columns={["information", "review", "status"]} emptyText="You haven't written any reviews! Why not start now?" />
+  </div>
+</Layout>

@@ -1,0 +1,127 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import ReviewsTable from "@/components/ReviewsTable.astro";
+import AdminModals from "@/components/admin/AdminModals.astro";
+import { query } from "@/lib/db";
+import { getReviews } from "@/lib/reviews";
+import { requireMod } from "@/lib/require-mod";
+import { queryOne } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
+import { escapeHtml } from "@/lib/text";
+import type { ReviewNotifier } from "@/lib/admin";
+import {
+  deleteProfessor, editProfessor, isStatus, mergeProfessors, reviewHelp,
+  setProfessorSlug, verifyProfessor, verifyReview,
+} from "@/lib/admin";
+
+const denied = requireMod(Astro);
+if (denied) return denied;
+const user = Astro.locals.user!;
+
+// Admin.email_user: tell the reviewer their review's new status
+const emailReviewer: ReviewNotifier = async ({ userId, status, professor }) => {
+  const reviewer = await queryOne<{ email: string | null; send_review_email: number }>(
+    "SELECT email, send_review_email FROM home_user WHERE id = ?",
+    [userId],
+  );
+  if (!reviewer?.send_review_email) return;
+  const statusText = { pending: "Unverified", rejected: "Rejected", verified: "Verified" }[status];
+  const site = process.env.SITE_URL || Astro.url.origin;
+  const message =
+    `Your review for <a href="${site}/professor/${professor.slug}">${escapeHtml(professor.name)}</a> has been ${statusText.toLowerCase()}.<br />` +
+    `<br /> If you would no longer like to receive review verification emails, you can disable them on ` +
+    `<a href="${site}/profile#settings">your profile settings page</a>.`;
+  sendEmail(reviewer, `PlanetTerp Review ${statusText}`, message);
+};
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const s = (k: string) => String(f.get(k) ?? "");
+  const n = (k: string) => Number.parseInt(s(k), 10);
+  const json = (body: unknown) => Response.json(body);
+  const adminUrl = `${Astro.url.origin}/admin`;
+
+  switch (s("action_type")) {
+    case "review_verify":
+      if (!isStatus(s("verified"))) return json({ success: false, error_msg: "Invalid status" });
+      return json(await verifyReview(n("id_"), s("verified") as any, user, emailReviewer));
+    case "review_help":
+      return json(await reviewHelp(n("id_"), adminUrl));
+    case "professor_verify":
+      if (!isStatus(s("verified"))) return json({ success: false, error_msg: "Invalid status" });
+      return json(await verifyProfessor(n("id_"), s("verified") as any, s("override") === "true"));
+    case "professor_delete":
+      return json(await deleteProfessor(n("id_")));
+    case "professor_edit":
+      return json(await editProfessor(n("id_"), { name: s("name"), slug: s("slug"), type: s("type") }));
+    case "professor_merge":
+      return json(await mergeProfessors(n("subject_id"), n("target_id")));
+    case "professor_slug":
+      return json(await setProfessorSlug(n("professor_id"), s("slug")));
+    default:
+      return new Response("Unknown action", { status: 400 });
+  }
+}
+
+const [reviews, professors] = await Promise.all([
+  getReviews({ status: "pending", order: "oldest" }),
+  query<{ id: number; name: string; type: string }>("SELECT id, name, type FROM home_professor WHERE status = 'pending' ORDER BY id"),
+]);
+---
+<Layout title="Admin | PlanetTerp">
+  <AdminModals />
+  <br />
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item">
+      <a class="nav-link active" data-toggle="tab" href="#reviews-noscroll" role="tab">Unverified Reviews <span id="review-counter" class="badge badge-primary">{reviews.length}</span></a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" data-toggle="tab" href="#professors-noscroll" role="tab">Unverified Professors <span id="professor-counter" class="badge badge-primary">{professors.length}</span></a>
+    </li>
+  </ul>
+
+  <div class="tab-content container mt-4">
+    <div class="tab-pane fade show active" id="reviews-noscroll" role="tabpanel">
+      <ReviewsTable reviews={reviews} columns={["information", "review", "action"]} actionType="unverified" emptyText="There are no reviews to verify!" />
+    </div>
+    <div class="tab-pane fade" id="professors-noscroll" role="tabpanel">
+      <table class="table table-striped professors-table">
+        <thead><tr><th>Name</th><th>Type</th><th>Action</th></tr></thead>
+        <tbody>
+          {professors.length === 0 && <tr><td colspan="3"><h4 class="text-center">No professors/TAs to verify!</h4></td></tr>}
+          {professors.map((p) => (
+            <tr id={`professor-${p.id}`}>
+              <td>{p.name} ({p.id})</td>
+              <td>{p.type}</td>
+              <td>
+                <div class={`unverified_professor_${p.id} container`} style="white-space: nowrap;">
+                  <div class="row"><div class="col">
+                    <button class="btn btn-success w-100" data-professor-action="verified" data-professor-id={p.id} style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
+                  </div></div>
+                  <div class="row"><div class="col btn-group">
+                    <button class="btn btn-danger w-50" data-professor-action="rejected" data-professor-id={p.id} style="border-top-left-radius: 0;">Reject</button>
+                    <button class="btn btn-primary rounded-0" data-merge-subject-id={p.id} data-merge-subject-name={p.name}>Merge</button>
+                    <button class="btn btn-dark" data-professor-action="professor_delete" data-professor-id={p.id} style="border-top-right-radius: 0;">Delete</button>
+                  </div></div>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import $ from "@/scripts/bootstrap";
+  // #reviews / #professors select a tab; tab ids end in -noscroll so the browser doesn't jump
+  const hash = location.hash;
+  if (hash) {
+    const link = document.querySelector<HTMLElement>(`.nav-tabs a[href="${hash}-noscroll"]`);
+    if (link) $(link).tab("show");
+  }
+  $(".nav-tabs a").on("shown.bs.tab", (e) =>
+    history.replaceState(undefined, "", e.currentTarget.getAttribute("href")!.replace("-noscroll", "")),
+  );
+</script>

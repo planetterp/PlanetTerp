@@ -1,0 +1,56 @@
+---
+// Requires <Layout charts>.
+interface Props {
+  title: string;
+  gradeData: unknown;
+  /** professor pages: course names for the per-course dropdown */
+  lookupByCourses?: string[];
+  /** use a square graph on narrow screens */
+  mobileSquare?: boolean;
+}
+const { title, gradeData, lookupByCourses, mobileSquare = false } = Astro.props;
+---
+
+<grade-graph class="container d-block" data-title={title} data-mobile-square={mobileSquare ? "" : undefined}>
+  <div class="row text-center">
+    <div class="col">
+      <strong id="average-gpa-text" data-gpa></strong>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <div class="custom-control custom-checkbox">
+        <input class="custom-control-input" type="checkbox" id="includePFSemesters" data-pf />
+        <label class="custom-control-label no-select" for="includePFSemesters">Include P/F semesters</label>{" "}
+        <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="During the Spring 2020 and Spring 2021 semesters, students could choose to take some of their courses pass-fail mid-semester which skews grade data aggregated across multiple semesters."></i>
+      </div>
+    </div>
+    {lookupByCourses && lookupByCourses.length > 0 && (
+      <div class="col">
+        <select id="grades-by-course" class="custom-select custom-select-sm w-auto" data-course>
+          <option value="All courses" selected>All courses</option>
+          {lookupByCourses.map((c) => <option value={c}>{c}</option>)}
+        </select>
+      </div>
+    )}
+  </div>
+  <div class="row">
+    <div class="col"><canvas id="grades" width="500" height="400"></canvas></div>
+  </div>
+  <div class="row">
+    <div class="col gpa-disclaimer">
+      * "W"s are considered to be 0.0 quality points. "Other" grades are not factored into GPA calculation. Grade data not guaranteed to be correct.
+    </div>
+  </div>
+  <script type="application/json" set:html={JSON.stringify(gradeData).replace(/</g, "\\u003c")} />
+</grade-graph>
+
+<script>
+  import { initGradeGraph } from "@/scripts/grade-graph";
+  class GradeGraphElement extends HTMLElement {
+    connectedCallback() {
+      initGradeGraph(this);
+    }
+  }
+  customElements.define("grade-graph", GradeGraphElement);
+</script>

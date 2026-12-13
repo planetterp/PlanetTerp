@@ -1,0 +1,348 @@
+---
+// POST /grades is the page's JSON lookup API. It returns the data needed to
+// update the forms client-side:
+//   { course_search_success, professor_search_success, course_data?,
+//     professor_data?, errors: { course?, professor? }, semesters?, sections? }
+import Layout from "@/layouts/Layout.astro";
+import { composeCourseGradeData, composeGradeData } from "@/lib/grades";
+import { Semester } from "@/lib/semester";
+import { sectionChoices, semesterChoices, validateCourse, validateProfessor } from "@/lib/tools";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value.trim() : null;
+  };
+  const course = field("course");
+  const professor = field("professor");
+  // ignore malformed semesters
+  const semester = Semester.tryParse(field("semester"))?.toString() || null;
+  const section = field("section") || null;
+  const pfSemesters = field("pf_semesters") === "true";
+
+  const response: Record<string, unknown> = {
+    course_search_success: false,
+    professor_search_success: false,
+    errors: {},
+  };
+  const errors = response.errors as Record<string, string>;
+
+  if (course !== null) {
+    const [semesters, sections, error] = await Promise.all([
+      semesterChoices(course || null),
+      semester && course ? sectionChoices(course, semester) : Promise.resolve([]),
+      course ? validateCourse(course) : Promise.resolve("Enter a course"),
+    ]);
+    response.semesters = semesters;
+    response.sections = sections;
+    if (error) {
+      errors.course = error;
+    } else {
+      response.course_search_success = true;
+      // a section kept across a semester change may not exist in the new semester
+      const validSection = section && sections.includes(section) ? section : null;
+      response.course_data = await composeGradeData({ course, semester, section: validSection, pfSemesters });
+    }
+  } else if (professor) {
+    const error = await validateProfessor(professor);
+    if (error) {
+      errors.professor = error;
+    } else {
+      response.professor_search_success = true;
+      response.professor_data = await composeCourseGradeData(professor, pfSemesters);
+    }
+  }
+  return Response.json(response);
+}
+
+const site = Astro.url.origin;
+---
+<Layout
+  title="Grade Lookup | PlanetTerp"
+  description="Grade data by professor, course, semester, and/or section at the University of Maryland — College Park."
+  charts
+>
+  <Fragment slot="head">
+    <meta property="og:title" content="Grade Lookup | PlanetTerp" />
+    <meta property="og:image" content={`${site}/static/images/tools/grades.png`} />
+    <meta property="og:image:alt" content='A screenshot of a bar chart entitled "CMSC131 Spring 2017 Section 0101 Grade Distribution". The average GPA was 2.30 between 32 students. The most common grade was an A.' />
+    <meta property="og:url" content={`${site}/grades`} />
+    <style is:inline>
+      .graph-wrapper {
+        width: 600px;
+        height: 400px;
+        margin: 0 auto 30px;
+      }
+      .grades-info { margin-bottom: 0; }
+      @media (max-width: 800px) {
+        .graph-wrapper { width: 90vw; height: 300px; }
+      }
+    </style>
+  </Fragment>
+
+  <div class="info-page">
+    <h1 class="text-center">Historical Grade Lookup</h1>
+
+    <div class="row">
+      <div class="col-6 text-center">
+        <h2>Lookup by course</h2>
+        <div id="course-lookup-form-container">
+          <form id="course-lookup-form" method="post" autocomplete="off">
+            <div id="div_id_course" class="form-group row justify-content-center mb-0">
+              <div class="col-md-5">
+                <input type="text" name="course" class="autocomplete textinput textInput form-control" placeholder="Search for a course..." id="course-search" aria-label="Course" data-autocomplete="course" />
+              </div>
+            </div>
+            <div id="course_errors" class="invalid-feedback lookup-error" style="font-size: 13px"></div>
+            <div id="semester-search-input" style="display: none;">
+              <div id="div_id_semester" class="form-group row justify-content-center mb-0 mt-3">
+                <div class="col-md-5">
+                  <select name="semester" id="semester-search" class="select custom-select" aria-label="Semester">
+                    <option value="">All semesters</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div id="section-search-input" style="display: none;">
+              <div id="div_id_section" class="form-group row justify-content-center mb-0 mt-3">
+                <div class="col-md-5">
+                  <select name="section" class="autocomplete select custom-select" id="section-search" aria-label="Section">
+                    <option value="">All sections</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-6 text-center">
+        <h2>Lookup by professor</h2>
+        <div id="professor-lookup-form-container">
+          <form class="justify-content-right" id="professor-lookup-form" method="post" autocomplete="off">
+            <div id="div_id_professor" class="form-group row justify-content-center mb-0">
+              <div class="col-md-5">
+                <input type="text" name="professor" class="autocomplete textinput textInput form-control" placeholder="Search for a professor..." id="professor-search" aria-label="Professor" data-autocomplete="professor" />
+              </div>
+            </div>
+            <div id="professor_errors" class="invalid-feedback lookup-error" style="font-size: 13px"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="includePFSemesters-input" style="text-align: center; display: none;">
+      <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="left" title="During the Spring 2020 and Spring 2021 semesters, students could choose to take some of their courses pass-fail mid-semester which skews grade data aggregated across multiple semesters."></i>{" "}
+      <label for="includePFSemesters">Include P/F semesters</label>{" "}
+      <input type="checkbox" id="includePFSemesters" style="top: 2px; position: relative;" />
+    </div>
+
+    <p id="grades-information" class="text-center" style="margin-bottom: 0;"></p>
+    <div id="grades-graphs"></div>
+  </div>
+
+  <hr />
+
+  <div class="info-page">
+    <p>Data is not guaranteed to be correct.</p>
+
+    <p>"W"s are considered to be 0.0 quality points. "Other" grades are not factored into GPA calculation.</p>
+
+    <p class="pb-3">The source of the grade data can be found <a href="/about#credits">here</a>.</p>
+  </div>
+</Layout>
+
+<script>
+  import { gradeChartConfiguration, type GradeData } from "@/scripts/grade-graph";
+  import { PF_SEMESTERS } from "@/lib/semester";
+  declare const Chart: any;
+
+  type LookupResponse = {
+    course_search_success: boolean;
+    professor_search_success: boolean;
+    course_data?: GradeData;
+    professor_data?: {
+      professor_slug: string;
+      average_gpa: number | null;
+      num_students: number | null;
+      data: Record<string, GradeData>;
+    };
+    errors: { course?: string; professor?: string };
+    semesters?: [string, string][];
+    sections?: string[];
+  };
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const courseForm = $<HTMLFormElement>("course-lookup-form");
+  const professorForm = $<HTMLFormElement>("professor-lookup-form");
+  const courseInput = $<HTMLInputElement>("course-search");
+  const professorInput = $<HTMLInputElement>("professor-search");
+  const semesterSelect = $<HTMLSelectElement>("semester-search");
+  const sectionSelect = $<HTMLSelectElement>("section-search");
+  const semesterWrapper = $("semester-search-input");
+  const sectionWrapper = $("section-search-input");
+  const pfWrapper = $("includePFSemesters-input");
+  const pfBox = $<HTMLInputElement>("includePFSemesters");
+  const info = $("grades-information");
+  const graphs = $("grades-graphs");
+
+  let lastSearch: "course" | "professor" | null = null;
+  let lastCourse = "";
+  let charts: any[] = [];
+
+  const escapeHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[c]!);
+  const fmtGpa = (gpa: number | null) => (gpa ?? 0).toFixed(2);
+  const fmtCount = (n: number | null) => (n ?? 0).toLocaleString();
+
+  async function lookup(params: Record<string, string>): Promise<LookupResponse> {
+    const res = await fetch("/grades", { method: "POST", body: new URLSearchParams(params) });
+    return res.json();
+  }
+
+  function setError(input: HTMLInputElement, errorId: string, message: string | undefined) {
+    // scoped to the form: the review modal in the layout has its own #course_errors
+    const el = input.form!.querySelector<HTMLElement>(`#${errorId}`)!;
+    el.textContent = message ?? "";
+    el.classList.toggle("d-block", !!message);
+    input.classList.toggle("is-invalid", !!message);
+  }
+
+  const show = (el: HTMLElement, visible: boolean) => {
+    el.style.display = visible ? "" : "none";
+  };
+
+  function clearGraphs() {
+    charts.forEach((c) => c.destroy());
+    charts = [];
+    graphs.replaceChildren();
+    info.replaceChildren();
+  }
+
+  function setOptions(select: HTMLSelectElement, emptyLabel: string, choices: [string, string][]) {
+    const current = select.value;
+    select.replaceChildren(new Option(emptyLabel, ""), ...choices.map(([v, label]) => new Option(label, v)));
+    select.value = choices.some(([v]) => v === current) ? current : "";
+  }
+
+  function clearCourseSearchForm() {
+    courseInput.value = "";
+    lastCourse = "";
+    semesterSelect.value = "";
+    sectionSelect.value = "";
+    show(semesterWrapper, false);
+    show(sectionWrapper, false);
+    setError(courseInput, "course_errors", undefined);
+  }
+
+  /** Add a graph, two per row, with a caption (HTML) above it. */
+  function generateGraph(data: GradeData, caption: string) {
+    if (charts.length % 2 === 0) {
+      const row = document.createElement("div");
+      row.className = "row";
+      graphs.append(row);
+    }
+    const col = document.createElement("div");
+    col.className = "col";
+    col.innerHTML = `<p class="text-center grades-info">${caption}<br>Average GPA: ${fmtGpa(data.average_gpa)} between ${fmtCount(data.num_students)} students</p>
+      <div class="graph-wrapper"><canvas width="500" height="500" style="margin: 0 auto;"></canvas></div>`;
+    graphs.lastElementChild!.append(col);
+
+    const config: any = gradeChartConfiguration("Grade Distribution");
+    config.options.maintainAspectRatio = false;
+    config.data.datasets[0].data = data.data_minus;
+    config.data.datasets[1].data = data.data_flat;
+    config.data.datasets[2].data = data.data_plus;
+    charts.push(new Chart(col.querySelector("canvas")!.getContext("2d"), config));
+  }
+
+  async function submitCourseSearch() {
+    const course = courseInput.value.trim().toUpperCase();
+    if (!course) return;
+    // a different course has different semesters and sections
+    if (course !== lastCourse) {
+      semesterSelect.value = "";
+      sectionSelect.value = "";
+    }
+    lastSearch = "course";
+    lastCourse = course;
+    const semester = semesterSelect.value;
+    // a P/F semester on its own only has P/F data, so always include it
+    const pfSemester = PF_SEMESTERS.includes(semester);
+
+    const data = await lookup({
+      course,
+      semester,
+      section: semesterSelect.value ? sectionSelect.value : "",
+      pf_semesters: String(pfSemester || pfBox.checked),
+    });
+
+    clearGraphs();
+    professorInput.value = "";
+    setError(professorInput, "professor_errors", undefined);
+    setOptions(semesterSelect, "All semesters", data.semesters ?? []);
+    setOptions(sectionSelect, "All sections", (data.sections ?? []).map((s) => [s, s]));
+
+    if (!data.course_search_success || !data.course_data?.num_students) {
+      setError(courseInput, "course_errors", data.errors.course ?? "No grade data available for that course");
+      // a failed search hides the semester and section selects
+      show(semesterWrapper, false);
+      show(sectionWrapper, false);
+      return;
+    }
+    setError(courseInput, "course_errors", undefined);
+    show(semesterWrapper, true);
+    show(sectionWrapper, !!semesterSelect.value);
+    show(pfWrapper, !pfSemester);
+
+    let caption = `Showing data for <a href="/course/${encodeURIComponent(course)}" target="_blank">${escapeHtml(course)}</a>`;
+    caption += ` ${escapeHtml(semesterSelect.selectedOptions[0]?.text ?? "")}`;
+    if (semesterSelect.value && sectionSelect.value) caption += ` (Section ${escapeHtml(sectionSelect.value)})`;
+    generateGraph(data.course_data, caption);
+  }
+
+  async function submitProfessorSearch() {
+    const name = professorInput.value.trim();
+    if (!name) return;
+    lastSearch = "professor";
+
+    const data = await lookup({ professor: name, pf_semesters: String(pfBox.checked) });
+
+    clearGraphs();
+    clearCourseSearchForm();
+    const professor = data.professor_data;
+    if (!data.professor_search_success || !professor || !Object.keys(professor.data).length) {
+      setError(professorInput, "professor_errors", data.errors.professor ?? "No grade data available for that professor");
+      return;
+    }
+    setError(professorInput, "professor_errors", undefined);
+
+    const courses = Object.entries(professor.data);
+    info.innerHTML = `<h1><strong><a href="/professor/${encodeURIComponent(professor.professor_slug)}" target="_blank"> ${escapeHtml(name)} </a></strong></h1>
+      <h4>Average GPA: ${fmtGpa(professor.average_gpa)} between ${fmtCount(professor.num_students)} students</h4>
+      <em> ${escapeHtml(name)} grade distribution for ${courses.length} course(s):</em>`;
+    for (const [courseName, courseData] of courses) {
+      generateGraph(courseData, `Showing data for <a href="/course/${encodeURIComponent(courseName)}" target="_blank">${escapeHtml(courseName)}</a>`);
+    }
+    show(pfWrapper, true);
+  }
+
+  courseForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitCourseSearch();
+  });
+  professorForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitProfessorSearch();
+  });
+  courseInput.addEventListener("autocomplete:select", () => submitCourseSearch());
+  professorInput.addEventListener("autocomplete:select", () => submitProfessorSearch());
+  // keep the selected section: it stays if the new semester has it, else falls back to all sections
+  semesterSelect.addEventListener("change", () => submitCourseSearch());
+  sectionSelect.addEventListener("change", () => submitCourseSearch());
+  pfBox.addEventListener("change", () => {
+    if (lastSearch === "course") submitCourseSearch();
+    else if (lastSearch === "professor") submitProfessorSearch();
+  });
+</script>

@@ -1,0 +1,61 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { statisticsGraphData } from "@/lib/tools";
+
+const data = await statisticsGraphData();
+---
+<Layout
+  title="Statistics | PlanetTerp"
+  description="View statistics for PlanetTerp, a community for students at the University of Maryland — College Park."
+  charts
+>
+  <div style="display: flex; justify-content: center; flex-wrap: wrap;">
+    <canvas id="review-rating-graph" class="my-5" style="max-width: 60rem;"></canvas>
+    <canvas id="review-date-graph" class="mb-5" style="max-width: 60rem;"></canvas>
+    <canvas id="professor-ratings-graph" class="mb-4" style="max-width: 60rem;"></canvas>
+  </div>
+  <script type="application/json" id="statistics-data" set:html={JSON.stringify(data)} />
+</Layout>
+
+<script>
+  declare const Chart: any;
+
+  const { reviewRatings, reviewDates, professorRatings } = JSON.parse(
+    document.getElementById("statistics-data")!.textContent!,
+  ) as { reviewRatings: number[]; reviewDates: number[]; professorRatings: number[] };
+
+  const COLORS = { backgroundColor: "#008D94", borderColor: "#0DB537" };
+  const options = (xLabel: string, title: string) => ({
+    scales: {
+      xAxes: [{ scaleLabel: { display: true, labelString: xLabel } }],
+      yAxes: [{ scaleLabel: { display: true, labelString: "Count" }, ticks: { beginAtZero: true } }],
+    },
+    legend: { display: false },
+    title: { display: true, text: title, fontSize: 15 },
+  });
+  const ctx = (id: string) => (document.getElementById(id) as HTMLCanvasElement).getContext("2d");
+
+  new Chart(ctx("review-rating-graph"), {
+    type: "bar",
+    data: { labels: [1, 2, 3, 4, 5], datasets: [{ label: "Review Count by Rating", data: reviewRatings, ...COLORS }] },
+    options: options("Rating", "Review Count by Rating"),
+  });
+
+  new Chart(ctx("review-date-graph"), {
+    type: "line",
+    data: {
+      labels: Array.from({ length: 53 }, (_, k) => k + 1),
+      datasets: [{ label: "Review Count by Week Submitted", data: reviewDates, ...COLORS }],
+    },
+    options: options("Week Submitted", "Review Count by Week Submitted"),
+  });
+
+  new Chart(ctx("professor-ratings-graph"), {
+    type: "bar",
+    data: {
+      labels: Array.from({ length: 41 }, (_, k) => (k + 10) / 10),
+      datasets: [{ label: "Professor Count by Average Rating", data: professorRatings, ...COLORS }],
+    },
+    options: options("Average Rating", "Professor Count by Average Rating"),
+  });
+</script>

@@ -1,0 +1,34 @@
+{
+  "name": "planetterp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node ./dist/server/entry.mjs",
+    "check": "astro check",
+    "cmd": "node --env-file-if-exists=.env --experimental-strip-types scripts/run.ts"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.0",
+    "astro": "^7.5.0",
+    "bcryptjs": "^3.0.3",
+    "bootstrap": "4.6.0",
+    "jquery": "^3.8.0",
+    "mysql2": "^3.26.6",
+    "nodemailer": "^10.6.6",
+    "popper.js": "^1.16.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/bootstrap": "^4.6.6",
+    "@types/jquery": "^4.0.1",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^6.0.3"
+  }
+}

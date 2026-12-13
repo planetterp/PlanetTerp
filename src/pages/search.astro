@@ -1,0 +1,32 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { search } from "@/lib/search";
+
+let term = Astro.url.searchParams.get("query");
+if (term === null) return new Response("Invalid search query.");
+
+const LIMIT = 30;
+// "CMSC 131" -> "CMSC131"
+if (/\d/.test(term)) term = term.replaceAll(" ", "");
+const results = term === "" ? [] : await search(term, LIMIT, { courses: true, professors: true });
+
+if (results.length === 1) return Astro.redirect(results[0].url);
+// send exact course matches straight to the course page
+const first = results[0];
+if (first?.type === "course" && first.name.toUpperCase() === term.toUpperCase()) return Astro.redirect(first.url);
+---
+<Layout title="Search | PlanetTerp">
+  <div class="text-center">
+    {results.length === 0 ? (
+      <h2 class="mt-4">No results found.</h2>
+    ) : (
+      <>
+        <h2 class="mt-3">Search results</h2>
+        {results.map((r) => <h3><a href={r.url}>{r.name}</a></h3>)}
+      </>
+    )}
+    <span style="font-size: 22px;" class="align-middle">Professor/TA not found?</span>
+    <button class="btn btn-primary btn-lg" data-toggle="modal" data-target="#add-professor-modal">Add a new Professor/TA</button>
+    {results.length === LIMIT && <div style="font-size: 22px;" class="pb-3">For more results, try a more specific query.</div>}
+  </div>
+</Layout>

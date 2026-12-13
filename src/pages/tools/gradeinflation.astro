@@ -1,0 +1,145 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { gradeInflation } from "@/lib/tools";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const search = form.get("search");
+  if (typeof search !== "string") return new Response("Invalid search.", { status: 400 });
+  const result = await gradeInflation(search);
+  if (typeof result === "string") return new Response(result, { status: 400 });
+  return Response.json(result);
+}
+
+const site = Astro.url.origin;
+const description = "Visualize grade inflation at UMD for departments and courses over time.";
+---
+<Layout title="Grade Inflation | PlanetTerp" description={description} charts>
+  <Fragment slot="head">
+    <meta property="og:title" content="Grade Inflation at UMD | PlanetTerp" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${site}/static/images/tools/gradeinflation.png`} />
+    <meta property="og:image:alt" content='A screenshot of a page titled "Grade Inflation". The page contains a chart that allows users to input a department or course. After the user searches, a chart appears that shows the average GPA at the University of Maryland for that department or course from 1998 until 2021.' />
+    <meta property="og:url" content={`${site}/tools/gradeinflation`} />
+    <style is:inline>
+      #distribution-search { width: 200px; margin-left: 15px; }
+      .distribution-search-button { margin-left: 5px; }
+      #distribution-wrapper {
+        height: 100vh;
+        width: 95vw;
+        margin-left: auto;
+        margin-right: auto;
+        margin-top: 30px;
+      }
+      .alert { width: 282px; }
+      @media (min-width: 900px) {
+        #search-form { position: absolute; }
+      }
+      #all-courses { margin: 0 auto; }
+      #all-courses:focus { box-shadow: none; }
+      #chart-loading {
+        margin-left: auto;
+        margin-right: auto;
+        margin-top: 30px;
+        display: none;
+      }
+      /* empty anchor above the canvas, spacing it like the live site */
+      #distribution-anchor { margin-left: 15px; }
+    </style>
+  </Fragment>
+
+  <div class="tools-header">Grade Inflation</div>
+
+  <div class="tools-article">
+    <p>This tool visualizes how the average GPA has changed over the last 20 years at the University of Maryland &mdash; College Park. You can search for an entire department (e.g. "MATH" for the math department) or for a specific course (e.g. "CMSC131"). Clicking the 'View All Courses' button shows the average GPA of all courses combined since Spring 1998.</p>
+
+    <div class="row test">
+      <form method="POST" id="search-form" class="form-inline">
+        <input type="text" class="form-control" id="distribution-search" placeholder="Department or course" name="search" />
+        <button type="submit" class="btn btn-primary distribution-search-button">Search</button>
+        &nbsp;
+        <i class="fas fa-question-circle" data-toggle="tooltip" data-placement="right" title='You can search for a department or course. For example, "ENGL" or "ENGL101".'></i>
+      </form>
+      <button type="button" id="all-courses" class="btn btn-primary">View All Courses</button>
+    </div>
+    <div id="search-form-error"></div>
+  </div>
+
+  <div id="chart-loading" class="alert alert-info text-center center-block">
+    Loading <i class="fas fa-spinner fa-pulse"></i>
+  </div>
+
+  <div id="distribution-wrapper">
+    <a id="distribution-anchor"></a>
+    <canvas id="distribution"></canvas>
+  </div>
+
+  <hr />
+
+  <div class="tools-article">
+    <p>"1998 S" means "1998 Spring"; "1998 F" means "1998 Fall".</p>
+
+    <p>GPA calculations are done according to <a href="https://registrar.umd.edu/current/Policies/acadregs.html#plusminus" target="_blank">UMD's grade to quality points rules</a>. All withdrawals (W) are considered to be 0.0 quality points.</p>
+
+    <p>There is an error in which Fall 2008 and Fall 2009 have identical grade data. We are requesting the correct data and will update this chart when we receive it.</p>
+
+    <p class="pb-3">Data is not guaranteed to be correct. The source of the grade data can be found <a href="/about#credits">here</a>.</p>
+  </div>
+</Layout>
+
+<script>
+  import { showToolError } from "@/scripts/tools";
+  declare const Chart: any;
+
+  const options = {
+    scales: {
+      xAxes: [{ scaleLabel: { display: true, labelString: "Semester" }, ticks: { autoSkip: false } }],
+      yAxes: [{ scaleLabel: { display: true, labelString: "Average GPA" }, ticks: { suggestedMin: 2.4, suggestedMax: 3.8 } }],
+    },
+  };
+
+  const input = document.getElementById("distribution-search") as HTMLInputElement;
+  const loading = document.getElementById("chart-loading")!;
+  const wrapper = document.getElementById("distribution-wrapper")!;
+  const errors = document.getElementById("search-form-error")!;
+  const canvas = document.getElementById("distribution") as HTMLCanvasElement;
+  let graph: any;
+  let latestRequest = 0;
+
+  async function createChart(search: string) {
+    loading.style.display = "block";
+    wrapper.style.display = "none";
+    errors.replaceChildren();
+    graph?.destroy();
+
+    // only the latest search may draw; an earlier, slower response must not overwrite it
+    const request = ++latestRequest;
+    const label = search.toUpperCase() || "All courses";
+    const res = await fetch("/tools/gradeinflation", { method: "POST", body: new URLSearchParams({ search }) });
+    if (request !== latestRequest) return;
+    loading.style.display = "none";
+    if (!res.ok) {
+      const message = await res.text();
+      if (request === latestRequest) showToolError(errors, message);
+      return;
+    }
+    const [labels, data] = (await res.json()) as [string[], string[]];
+    if (request !== latestRequest) return;
+    wrapper.style.display = "";
+    graph = new Chart(canvas.getContext("2d"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [{ label, data, fill: false, backgroundColor: "#008D94", borderColor: "#0DB537" }],
+      },
+      options,
+    });
+  }
+
+  document.getElementById("all-courses")!.addEventListener("click", () => createChart(""));
+  document.getElementById("search-form")!.addEventListener("submit", (e) => {
+    e.preventDefault();
+    createChart(input.value);
+  });
+  createChart("");
+</script>

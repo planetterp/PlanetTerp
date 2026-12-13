@@ -1,0 +1,125 @@
+---
+// GET renders the login/register page; POST logs in and returns JSON.
+import Layout from "@/layouts/Layout.astro";
+import FormField from "@/components/auth/FormField.astro";
+import {
+  authenticate, formString, login, passwordFormError, passwordModelError, safeNext,
+} from "@/lib/auth";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const username = formString(form, "username");
+  const password = formString(form, "password");
+  const errors: Record<string, string> = {};
+
+  if (!username) errors.username = "You must enter a username";
+  const pwError = passwordFormError(password);
+  if (pwError) errors.password = pwError;
+
+  let user;
+  if (!errors.username && !errors.password) {
+    user = await authenticate(username, password);
+    if (!user) {
+      errors.username = errors.password = "Username or password is incorrect";
+    } else {
+      // the live site also reports a too-short password on login
+      const minError = passwordModelError(password);
+      if (minError) errors.password = minError;
+    }
+  }
+
+  if (user && !Object.keys(errors).length) {
+    await login(Astro.cookies, user);
+    return Response.json({ success: true });
+  }
+  return Response.json({ success: false, errors });
+}
+
+if (Astro.locals.user) return Astro.redirect("/profile");
+const next = safeNext(Astro.url.searchParams.get("next"), "/profile");
+---
+<Layout title="Login / Register | PlanetTerp" description="Login or register for PlanetTerp.">
+  <br />
+
+  <div class="container">
+    <div class="row">
+      <div class="col">
+        <h2>Login</h2>
+        <form id="login-form" method="post" action="/login" novalidate data-next={next}>
+          <div class="username-container mb-1">
+            <FormField name="username" id="login_username" label="Username" placeholder="Username" required autocomplete="username" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="login-error" />
+          </div>
+          <div class="password-container mb-1">
+            <FormField name="password" id="login_password" type="password" label="Password" placeholder="Password" required maxlength={128} autocomplete="current-password" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="login-error" />
+          </div>
+          <div class="w-75">
+            <button type="submit" id="submit_login" class="btn btn-primary btn-primary mt-2">Login</button>
+            <a href="#" data-toggle="modal" data-target="#password-reset-modal" class="mt-3" style="color: blue; float: right;">Forgot password?</a>
+          </div>
+        </form>
+
+        <div id="password-reset-modal" class="modal fade" aria-labelledby="password-reset-title-label" role="dialog" tabindex="-1">
+          <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="password-reset-title">Reset Password</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                  <span aria-hidden="true" style="float: left">&times;</span>
+                </button>
+              </div>
+              <div class="modal-body">
+                <form id="reset-password-form" method="post" action="/forgot_password" novalidate>
+                  <FormField name="email" type="email" placeholder="Email" required maxlength={320} autocomplete="email" wrapperClass="mb-0" errorId="email_errors" help="Enter your email for instructions on how to reset your password" />
+                  <div id="email_response" class="valid-feedback" style="font-size: 15px; display: none;">
+                    <strong>Email sent successfully.</strong> Check for an email from admin@planetterp.com, and be sure to check your spam/junk folder if you don't receive the email in your inbox.
+                  </div>
+                  <button type="submit" id="submit_forgot_password" class="btn btn-primary btn-primary mt-3">Send Reset Email</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <h2 class="d-inline">Register</h2> <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="Registering will allow you to keep track of the reviews you post and give you a choice of displaying your name next to your reviews"></i>
+        <form id="register-form" method="post" action="/register" novalidate>
+          <div class="username-container mb-1">
+            <FormField name="username" id="register_username" label="Username" placeholder="Username" required maxlength={22} autocomplete="username" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" help="Once a username is set, it cannot be changed." />
+          </div>
+          <div class="email-container mb-1">
+            <FormField name="email" id="register_email" type="email" label="Email" placeholder="Email (optional)" maxlength={254} autocomplete="email" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" />
+          </div>
+          <div class="password-container mb-1">
+            <FormField name="password" id="register_password" type="password" label="Password" placeholder="Password" required maxlength={128} autocomplete="new-password" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" />
+          </div>
+          <button type="submit" id="submit_register" class="btn btn-primary btn-primary mt-2">Register</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { ajaxForm } from "@/scripts/auth-forms";
+
+  const loginForm = document.getElementById("login-form") as HTMLFormElement;
+  ajaxForm(loginForm, "/login", (r) => {
+    if (r.success) location.assign(loginForm.dataset.next!);
+  });
+
+  ajaxForm(document.getElementById("register-form") as HTMLFormElement, "/register", (r) => {
+    if (r.success) location.assign("/profile");
+  });
+
+  ajaxForm(document.getElementById("reset-password-form") as HTMLFormElement, "/forgot_password", (r) => {
+    document.getElementById("email_response")!.style.display = r.success ? "block" : "none";
+  });
+
+  // the "reset your password" link in the duplicate email error lives inside
+  // the register form; Bootstrap's data API handles it, but don't follow href="#"
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest('a[data-target="#password-reset-modal"]');
+    if (a) e.preventDefault();
+  });
+</script>

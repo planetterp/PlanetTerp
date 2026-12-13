@@ -1,0 +1,61 @@
+---
+// GET shows the form; POST sets the new password, invalidates the code, and logs in.
+import Layout from "@/layouts/Layout.astro";
+import FormField from "@/components/auth/FormField.astro";
+import { queryOne, execute } from "@/lib/db";
+import { getUserById, formString, login, passwordFormError, passwordModelError, setPassword } from "@/lib/auth";
+import { escapeHtml } from "@/lib/text";
+
+const code = Astro.params.reset_code!;
+if (!/^[0-9a-f]+$/.test(code)) return Astro.rewrite("/404");
+
+// expired codes are invalid
+const findCode = () =>
+  queryOne<{ id: number; user_id: number }>(
+    "SELECT id, user_id FROM home_reset_code WHERE reset_code = ? AND NOT invalid AND expires_at > ? ORDER BY id DESC LIMIT 1",
+    [code, new Date()],
+  );
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const password = formString(form, "password");
+  let error = passwordFormError(password);
+  const resetCode = error ? undefined : await findCode();
+  if (!error && !resetCode) error = "Invalid reset code";
+  error ??= passwordModelError(password);
+  if (error || !resetCode) return Response.json({ success: false, errors: { password: escapeHtml(error ?? "") } });
+
+  const encoded = await setPassword(resetCode.user_id, password);
+  await execute("UPDATE home_reset_code SET invalid = 1 WHERE id = ?", [resetCode.id]);
+  const user = await getUserById(resetCode.user_id);
+  if (user) await login(Astro.cookies, { id: user.id, password: encoded });
+  return Response.json({ success: true });
+}
+
+if (!(await findCode())) {
+  return new Response('<html>Invalid reset code. It may have expired. <a href="/">Home</a>.</html>', {
+    status: 400,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+---
+<Layout title="Reset Password | PlanetTerp" description="Reset Password for an account on PlanetTerp.">
+  <br />
+  <div class="container">
+    <h2>Reset Password</h2>
+    <div id="reset-password-form-container">
+      <form class="w-50" id="reset-password-form" method="post" novalidate>
+        <FormField name="password" type="password" placeholder="Enter your new password..." required maxlength={128} autocomplete="new-password" wrapperClass="mb-0" errorId="password_response" />
+        <button type="submit" class="btn btn-primary btn-primary mt-3" id="submit-id-submit">Reset Password</button>
+      </form>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { ajaxForm } from "@/scripts/auth-forms";
+
+  ajaxForm(document.getElementById("reset-password-form") as HTMLFormElement, location.pathname, (r) => {
+    if (r.success) location.assign("/profile");
+  });
+</script>

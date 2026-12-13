@@ -1,0 +1,92 @@
+---
+import type { ReviewRow } from "@/lib/reviews";
+import { formatDate, gradeArticle, isCovidReview } from "@/lib/reviews";
+import Stars from "./Stars.astro";
+
+type Column = "information" | "review" | "status" | "action";
+interface Props {
+  reviews: ReviewRow[];
+  columns: Column[];
+  emptyText: string;
+  /** which action buttons: verified reviews get "Unverify", pending ones get Verify/Reject/Help */
+  actionType?: "verified" | "unverified";
+}
+const { reviews, columns, emptyText, actionType = "verified" } = Astro.props;
+const isMod = !!Astro.locals.user?.isMod;
+const has = (c: Column) => columns.includes(c);
+const STATUS = {
+  pending: { text: "Under Review", color: "darkgoldenrod" },
+  rejected: { text: "Rejected", color: "red" },
+  verified: { text: "Accepted", color: "green" },
+} as const;
+---
+<div class="table-container">
+<table class="table table-striped reviews-table">
+  <thead>
+    <tr>
+      {has("information") && <th class="information">Information</th>}
+      {has("review") && <th class="review">Review</th>}
+      {has("status") && <th class="status">Status</th>}
+      {has("action") && <th class="action">Action</th>}
+    </tr>
+  </thead>
+  <tbody>
+    {reviews.length === 0 && (
+      <tr><td colspan={columns.length}><h4 class="text-center" set:html={emptyText} /></td></tr>
+    )}
+    {reviews.map((r, i) => (
+      <tr id={`review-${r.id}`} class={`${r.course_name ?? "no-course"} ${i % 2 === 0 ? "even" : "odd"}`} data-course={r.course_name ?? ""} data-professor-id={r.professor_id} data-rating={r.rating}>
+        {has("information") && (
+          <td class="information" style="white-space: nowrap; width: 11%;">
+            <span>{r.professor_slug ? <a href={`/professor/${r.professor_slug}`}><strong>{r.professor_name}</strong></a> : <strong>{r.professor_name}</strong>}</span><br />
+            {r.course_name && <><span class="course"><a href={`/course/${r.course_name}`}>{r.course_name}</a></span><br /></>}
+            <span class="rating"><Stars rating={r.rating} /></span> <br />
+            {r.grade && <><span class="grade">Expecting {gradeArticle(r.grade)} {r.grade}</span> <br /></>}
+            <span style="white-space: normal; word-break: break-all;">
+              {isMod && r.user_id ? (
+                <>
+                  <span class="noselect" data-toggle="tooltip" data-placement="right" title={r.anonymous ? "This reviewer posted anonymously" : "This reviewer posted publicly"}>
+                    <i class={r.anonymous ? "fa fa-eye-slash" : "fa fa-eye"}></i>
+                  </span>{" "}
+                  <a href={`/users/${r.user_id}`}>{r.username}</a>
+                </>
+              ) : (
+                r.user_id && !r.anonymous ? r.username : "Anonymous"
+              )}
+            </span>
+            <br />
+            {formatDate(r.created_at)}
+            {!!r.from_ourumd && <> <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="This review was automatically imported from OurUMD. It was not manually verified and may not follow our review standards."></i></>}
+            {isCovidReview(r.created_at) && <> <i class="fas fa-head-side-mask" data-toggle="tooltip" data-placement="right" title="This review was submitted while most classes were online during the COVID-19 pandemic. It may not be indicative of a regular semester."></i></>}
+            {isMod && <><br /><span>ID: {r.id}</span></>}
+          </td>
+        )}
+        {has("review") && <td class="review" style="white-space: pre-line; width: 75%;" set:html={r.contentHtml} />}
+        {has("status") && (
+          <td class="status">
+            <p style={`color: ${STATUS[r.status].color};${r.status === "rejected" ? " display: inline;" : ""}`}>{STATUS[r.status].text}</p>
+            {r.status === "rejected" && <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="Check the about page to see our standards for accepting reviews."></i>}
+          </td>
+        )}
+        {has("action") && (
+          <td class="action">
+            {actionType === "verified" ? (
+              <button id={`unverify-${r.id}`} class="btn btn-lg btn-danger" data-review-action="pending" data-review-id={r.id}>Unverify</button>
+            ) : (
+              <div class={`unverified_review_${r.professor_id} container`} style="white-space: nowrap;">
+                <div class="row"><div class="col">
+                  <button class="btn btn-success w-100" data-review-action="verified" data-review-id={r.id} style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
+                </div></div>
+                <div class="row"><div class="col btn-group">
+                  <button class="btn btn-danger" data-review-action="rejected" data-review-id={r.id} style="border-top-left-radius: 0;">Reject</button>
+                  <button class="btn btn-warning" data-review-action="review_help" data-review-id={r.id} style="border-top-right-radius: 0;">Help</button>
+                </div></div>
+              </div>
+            )}
+          </td>
+        )}
+      </tr>
+    ))}
+  </tbody>
+</table>
+</div>

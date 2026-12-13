@@ -1,0 +1,13 @@
+---
+// Every course
+import Layout from "@/layouts/Layout.astro";
+import { query } from "@/lib/db";
+import { courseUrl } from "@/lib/search";
+
+const courses = await query<{ name: string }>("SELECT name FROM home_course ORDER BY id");
+---
+<Layout title="">
+  {courses.map((course) => (
+    <><a href={courseUrl(course.name)}>{course.name}</a><br /></>
+  ))}
+</Layout>

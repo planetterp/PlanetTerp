@@ -1,0 +1,222 @@
+---
+// The review and add-professor forms. Markup matches the live site's, so the
+// existing CSS applies as-is. Stars are SVG polygons (gray -> gold).
+import { REVIEW_GRADES } from "@/lib/reviews";
+
+interface Props {
+  type: "review" | "add";
+  action: string;
+  slug?: string;
+  courses?: string[];
+}
+const { type, action, slug, courses = [] } = Astro.props;
+const user = Astro.locals.user;
+const contentStyle =
+  type === "review"
+    ? user ? "height: 10.5rem; margin: auto; border-bottom-left-radius: 0rem;" : "height: 12.9rem;"
+    : user ? "height: 15.8rem; margin: auto; border-bottom-left-radius: 0rem;" : "height: 18rem;";
+const STAR = "256.814,12.705 317.205,198.566 512.631,198.566 354.529,313.435 414.918,499.295 256.814,384.427 98.713,499.295 159.102,313.435 1.001,198.566 196.426,198.566";
+// initial star size: a percentage of the viewport width
+const multiplier = type === "review" ? 3 : 2.4;
+---
+<review-form data-type={type} data-multiplier={multiplier}>
+  <form id={`professor-form-${type}`} action={action} method="post" novalidate>
+    <slot name="before" />
+    <div id={`success-banner-${type}`} class="alert alert-dismissable alert-success text-center w-100 rounded-0 d-none position-absolute" style="z-index: 1;">
+      Review submitted successfully! <button type="button" class="close" data-success-close>&times;</button>
+    </div>
+    {!user && (
+      <div class="alert alert-primary text-center info-alert w-100 rounded-0">
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+        <strong>Note:</strong> <a href="/login" target="_blank">Register</a> to save your reviews to an account and to put a username next to your reviews
+      </div>
+    )}
+    <fieldset class="p-2">
+      <div id={`review-left-wrapper-${type}`} class="no_select review-left-wrapper">
+        {type === "review" ? (
+          <>
+            <div id="div_id_course" class="form-group">
+              <div>
+                <select name="course" id={`div_course_${type}`} class="select custom-select" data-field="course" data-course-select>
+                  <option value="" selected>Course</option>
+                  {courses.map((c) => <option value={c}>{c}</option>)}
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div id="course_errors" data-error-for="course" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+            <div class="mb-3">
+              <div id="div_id_other_course" class="form-group">
+                <div>
+                  <input type="text" name="other_course" placeholder="Enter a course..." style="display: none;" class="textinput textInput form-control" id="id_other_course" data-field="other_course" data-other-course data-autocomplete="course" />
+                </div>
+              </div>
+              <div id="other_course_errors" data-error-for="other_course" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+            </div>
+            <input type="hidden" name="slug" value={slug} id="id_slug" />
+          </>
+        ) : (
+          <>
+            <div id="div_id_name" class="form-group">
+              <div><input type="text" name="name" placeholder="Instructor Name" class="textinput textInput form-control" id="id_name" data-field="name" /></div>
+            </div>
+            <div id="name_errors" data-error-for="name" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+            <div id="div_id_type_" class="form-group">
+              <div>
+                <div class="custom-control custom-radio custom-control-inline">
+                  <input type="radio" class="custom-control-input" name="type_" value="professor" id="id_type__0" data-field="type_" />
+                  <label class="custom-control-label" for="id_type__0">Professor</label>
+                </div>
+                <div class="custom-control custom-radio custom-control-inline">
+                  <input type="radio" class="custom-control-input" name="type_" value="TA" id="id_type__1" data-field="type_" />
+                  <label class="custom-control-label" for="id_type__1">TA</label>
+                </div>
+              </div>
+            </div>
+            <div id="type__errors" data-error-for="type_" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+            <div id="div_id_course" class="form-group">
+              <div><input type="text" name="course" placeholder="Course" id={`id_course_${type}`} class="textinput textInput form-control" data-field="course" data-autocomplete="course" /></div>
+            </div>
+            <div id="course_errors" data-error-for="course" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+          </>
+        )}
+        <div id="div_id_grade" class="form-group">
+          <div>
+            <select name="grade" id={`id_grade_${type}`} class="select custom-select" data-field="grade">
+              <option value="" selected>Expected Grade</option>
+              {REVIEW_GRADES.map((g) => <option value={g}>{g}</option>)}
+            </select>
+          </div>
+        </div>
+        <div id="grade_errors" data-error-for="grade" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+        <div id="div_id_rating">
+          <div id={`rateYo_${type}`} class="rateYo jq-ry-container p-0" role="radiogroup" aria-label="Rating" data-stars>
+            <div class="jq-ry-group-wrapper">
+              <div class="jq-ry-normal-group jq-ry-group">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <svg data-value={n} viewBox="0 12.705 512 486.59" aria-label={`${n} star${n > 1 ? "s" : ""}`}><polygon points={STAR} /></svg>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="rating_errors" data-error-for="rating" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+        <input type="hidden" name="rating" id={`id_rating_${type}`} />
+        <div class="form-group">
+          <div><input type="submit" name="submit" value="Submit" class="btn btn-warning w-100 mt-3" id={`submit-${type}-form`} /></div>
+        </div>
+      </div>
+      <div id={`review-right-wrapper-${type}`} class="review-right-wrapper">
+        <div id="div_id_content" class="form-group mb-0">
+          <div>
+            <textarea name="content" cols="40" rows="10" maxlength="10000" id={`id_content_${type}`} placeholder="Please keep the review relevant to the instructor's teaching..." style={contentStyle} class="textarea form-control" data-field="content"></textarea>
+          </div>
+        </div>
+        {user && (
+          <div class="anonymous-checkbox">
+            <div class="form-group mb-0">
+              <div id="div_id_anonymous" class="custom-control custom-checkbox">
+                <input type="checkbox" name="anonymous" class="checkboxinput custom-control-input" id={`id_anonymous_${type}`} checked />
+                <label for={`id_anonymous_${type}`} class="custom-control-label">Post Anonymously</label>
+              </div>
+            </div>
+          </div>
+        )}
+        <a href="/about#tips" target="_blank" style="float:right; font-size:15px">Not sure what to write?</a>
+        <div id="content_errors" data-error-for="content" class="invalid-feedback text-center mb-3" style="font-size: 15px"></div>
+      </div>
+    </fieldset>
+  </form>
+</review-form>
+
+<style is:global>
+  review-form { display: block; }
+  review-form .jq-ry-normal-group { white-space: nowrap; }
+  review-form .jq-ry-normal-group svg { fill: #808080; cursor: pointer; }
+  review-form .jq-ry-normal-group svg + svg { margin-left: 0; }
+  review-form .rateYo.is-invalid .jq-ry-normal-group svg { fill: #dc3545; }
+  review-form .jq-ry-normal-group svg.is-on { fill: gold; }
+</style>
+
+<script>
+  import $ from "@/scripts/bootstrap";
+  const MIN_STAR_WIDTH = 20;
+
+  class ReviewFormElement extends HTMLElement {
+    connectedCallback() {
+      const form = this.querySelector("form")!;
+      const type = this.dataset.type!;
+      const stars = this.querySelector<HTMLElement>("[data-stars]")!;
+      const svgs = [...stars.querySelectorAll<SVGElement>("svg[data-value]")];
+      const rating = form.elements.namedItem("rating") as HTMLInputElement;
+      const wrapper = this.querySelector<HTMLElement>(`#review-left-wrapper-${type}`)!;
+
+      // start at a percentage of the viewport, then fit the left column
+      const size = (px: number) => svgs.forEach((s) => { s.style.width = `${px}px`; s.style.height = `${px}px`; });
+      const fit = () => {
+        if (wrapper.offsetWidth) size(Math.max(MIN_STAR_WIDTH, wrapper.offsetWidth / svgs.length));
+      };
+      size((window.innerWidth * Number(this.dataset.multiplier)) / 100);
+      window.addEventListener("resize", fit);
+      $(this).closest(".modal").on("shown.bs.modal", fit);
+      this.addEventListener("review-form:shown", fit);
+
+      const paint = (value: number) => svgs.forEach((s) => s.classList.toggle("is-on", Number(s.dataset.value) <= value));
+      svgs.forEach((star) => {
+        star.addEventListener("mouseenter", () => paint(Number(star.dataset.value)));
+        star.addEventListener("click", () => {
+          rating.value = star.dataset.value!;
+          stars.classList.remove("is-invalid");
+          paint(Number(rating.value));
+        });
+      });
+      stars.addEventListener("mouseleave", () => paint(Number(rating.value) || 0));
+
+      const courseSelect = this.querySelector<HTMLSelectElement>("[data-course-select]");
+      const otherCourse = this.querySelector<HTMLInputElement>("[data-other-course]");
+      courseSelect?.addEventListener("change", () => {
+        otherCourse!.style.display = courseSelect.value === "other" ? "" : "none";
+        if (courseSelect.value !== "other") this.showError("other_course", undefined);
+      });
+
+      this.querySelector("[data-success-close]")?.addEventListener("click", () =>
+        this.querySelector(`#success-banner-${type}`)!.classList.add("d-none"),
+      );
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await fetch(form.action, { method: "POST", body: new FormData(form) });
+        if (!res.ok) {
+          alert("HTTP ERROR");
+          return;
+        }
+        const data: { success: boolean; errors?: Record<string, string> } = await res.json();
+        const errors = data.errors ?? {};
+        for (const field of ["content", "course", "grade", "other_course", "name", "type_", "rating"]) {
+          this.showError(field, errors[field]);
+        }
+        if (data.success) {
+          form.reset();
+          rating.value = "";
+          paint(0);
+          if (otherCourse) otherCourse.style.display = "none";
+          this.querySelector(`#success-banner-${type}`)!.classList.remove("d-none");
+        }
+      });
+    }
+
+    showError(field: string, message: string | undefined) {
+      const box = this.querySelector<HTMLElement>(`[data-error-for="${field}"]`);
+      if (box) {
+        box.textContent = message ?? "";
+        box.style.display = message ? "block" : "none";
+      }
+      if (field === "rating") {
+        this.querySelector("[data-stars]")!.classList.toggle("is-invalid", !!message);
+        return;
+      }
+      this.querySelectorAll(`[data-field="${field}"]`).forEach((el) => el.classList.toggle("is-invalid", !!message));
+    }
+  }
+  customElements.define("review-form", ReviewFormElement);
+</script>

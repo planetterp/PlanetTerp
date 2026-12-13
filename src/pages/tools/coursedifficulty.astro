@@ -1,0 +1,77 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { courseDifficultyCourses, courseDifficultyDepartments } from "@/lib/tools";
+
+// rendered into the page so the tables don't wait on a separate request
+const [departments, courses] = await Promise.all([courseDifficultyDepartments(), courseDifficultyCourses()]);
+// "<" escaped so the JSON can't close its <script> element
+const json = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+const site = Astro.url.origin;
+const description = "A list of the easiest and hardest courses and departments by GPA at the University of Maryland — College Park.";
+---
+<Layout title="Course Difficulty | PlanetTerp" description={description}>
+  <Fragment slot="head">
+    <meta property="og:title" content="Easiest & Hardest Courses & Departments at UMD | PlanetTerp" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${site}/static/images/tools/coursedifficulty.png`} />
+    <meta property="og:image:alt" content='A screenshot of a page titled "Easiest & Hardest Courses & Departments". It is for courses and departments at the University of Maryland. There are two tables with headers "Difficulty by department" and "Difficulty by course". These list each department and course on PlanetTerp as well as their average GPA and the number of students in each.' />
+    <meta property="og:url" content={`${site}/tools/coursedifficulty`} />
+    <link rel="stylesheet" type="text/css" href="/static/css/datatables.min.css" />
+    <style is:inline>
+      .dataTables_filter { float: left !important; }
+      .table-container { max-width: 800px; }
+    </style>
+  </Fragment>
+
+  <div class="tools-header">Course Difficulty</div>
+
+  <div class="tools-article">
+    <p>This tool shows the average GPA of courses and departments at the University of Maryland &mdash; College Park. The grade data includes all courses taught at UMD in the Fall and Spring from 2012 onwards. Semesters which were taught Pass / Fail are not included.</p>
+
+    <p>Please note that average GPA is not a great metric for judging a course's difficulty. We believe students should not take a course based on which professor gives the highest grades. Of course, it is up to you; we do our best to provide the data to help you make an informed decision.</p>
+
+    <h2>Difficulty by department</h2>
+
+    <div class="table-container">
+      <table id="departments-table" class="table table-bordered">
+        <thead>
+          <tr><th>Department</th><th>Average GPA</th><th># Students</th></tr>
+        </thead>
+      </table>
+    </div>
+
+    <h2 class="pt-3">Difficulty by course</h2>
+
+    <div class="table-container">
+      <table id="courses-table" class="table table-bordered">
+        <thead>
+          <tr><th>Course</th><th>Average GPA</th><th># Students</th></tr>
+        </thead>
+      </table>
+    </div>
+  </div>
+
+  <script is:inline type="application/json" id="departments-data" set:html={json(departments)} />
+  <script is:inline type="application/json" id="courses-data" set:html={json(courses)} />
+
+  <br />
+  <hr />
+
+  <div class="tools-article">
+    <p>GPA calculations are done according to <a href="https://registrar.umd.edu/current/Policies/acadregs.html#plusminus" target="_blank">UMD's grade to quality points rules</a>. All withdrawals (W) are considered to be 0.0 quality points. "Other" grades are not factored into GPA calculation. Only departments and courses with 100 or more students are included. Courses and departments which can only be taken pass/fail are not included in this list.</p>
+
+    <p></p>
+
+    <p class="pb-3">Data is not guaranteed to be correct. The source of the data can be found <a href="/about#credits">here</a>.</p>
+  </div>
+</Layout>
+
+<script>
+  import { DataTable } from "@/scripts/data-table";
+
+  for (const type of ["departments", "courses"]) {
+    const data = JSON.parse(document.getElementById(`${type}-data`)!.textContent!);
+    new DataTable(document.getElementById(`${type}-table`) as HTMLTableElement).setData(data);
+  }
+</script>

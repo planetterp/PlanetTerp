@@ -1,0 +1,9 @@
+---
+import Layout from "@/layouts/Layout.astro";
+
+const pdfUrl = `${Astro.url.origin}/static/UMD-Pepsi-Contract.pdf`;
+---
+<Layout title="Documents | PlanetTerp">
+  <object data={`https://docs.google.com/gview?embedded=true&url=${pdfUrl}`} height="100%" width="100%" style="position: fixed" type="application/pdf"></object>
+  <a href="/static/UMD-Pepsi-Contract.pdf"><h1>UMD contract with Pepsi</h1></a>
+</Layout>

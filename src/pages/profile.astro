@@ -1,0 +1,155 @@
+---
+// GET: "Your Reviews" and "Settings" tabs. POST: update settings, returns JSON.
+import Layout from "@/layouts/Layout.astro";
+import ReviewsTable from "@/components/ReviewsTable.astro";
+import FormField from "@/components/auth/FormField.astro";
+import { execute, queryOne } from "@/lib/db";
+import { EMAIL_INVALID, formString, isValidEmail, loginUrl, maxLengthError, normalizeEmail } from "@/lib/auth";
+import { getReviews } from "@/lib/reviews";
+import { escapeHtml } from "@/lib/text";
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(loginUrl(Astro.url));
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  // the email field is disabled (read-only) once an email is set; the
+  // checkbox is only shown when there is an email to send to
+  let newEmail: string | null = null;
+  let sendReviewEmail: boolean | null = null;
+  if (!user.email) {
+    const email = formString(form, "email");
+    if (email) newEmail = email;
+  } else {
+    const v = form.get("send_review_email");
+    const checked = typeof v === "string" && v.toLowerCase() !== "false";
+    if (checked !== !!user.send_review_email) sendReviewEmail = checked;
+  }
+
+  if (newEmail === null && sendReviewEmail === null) {
+    return Response.json({ success: true, message: "Nothing to update" });
+  }
+
+  if (newEmail !== null) {
+    let error: string | null = null;
+    const normalized = normalizeEmail(newEmail);
+    if (!isValidEmail(newEmail)) error = EMAIL_INVALID;
+    else error = maxLengthError(newEmail, 254);
+    if (!error && (await queryOne("SELECT 1 FROM home_user WHERE email = ? AND id <> ?", [normalized, user.id]))) {
+      error = "A user with that email already exists.";
+    }
+    if (error) return Response.json({ success: false, errors: { email: escapeHtml(error) } });
+    try {
+      await execute("UPDATE home_user SET email = ? WHERE id = ?", [normalized, user.id]);
+    } catch (e: any) {
+      if (e?.code !== "ER_DUP_ENTRY") throw e;
+      return Response.json({ success: false, errors: { email: escapeHtml("A user with that email already exists.") } });
+    }
+  }
+  if (sendReviewEmail !== null) {
+    await execute("UPDATE home_user SET send_review_email = ? WHERE id = ?", [sendReviewEmail ? 1 : 0, user.id]);
+  }
+  return Response.json({ success: true, message: "Settings updated successfully" });
+}
+
+const reviews = await getReviews({ userId: user.id, order: "newest" });
+const d = user.date_joined;
+const dateJoined = `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}/${d.getUTCFullYear()}`;
+---
+<Layout title={`${user.username} | PlanetTerp`} description="View your profile.">
+  <br />
+
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item">
+      <a class="nav-link active" data-toggle="tab" href="#reviews-noscroll" id="your-reviews-tab" role="tab" aria-controls="reviews-noscroll" aria-selected="true">Your Reviews</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" data-toggle="tab" href="#settings-noscroll" id="settings-tab" role="tab" aria-controls="settings-noscroll" aria-selected="false">Settings</a>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="profilePageContent">
+    <div class="tab-pane fade show active" id="reviews-noscroll" role="tabpanel" aria-labelledby="your-reviews-tab">
+      <h1 class="text-center my-4">Your Reviews</h1>
+      <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; min-width: 600px; overflow-x: auto;">
+        <ReviewsTable reviews={reviews} columns={["information", "review", "status"]} emptyText="You haven't written any reviews! Why not start now?" />
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="settings-noscroll" role="tabpanel" aria-labelledby="settings-tab">
+      <h1 class="text-center my-4">Settings</h1>
+      <div class="container">
+        <div class="row">
+          <div class="col"></div>
+          <div id="profile-form-container" class="col-5">
+            <form id="profile-form" method="post" action="/profile" novalidate>
+              <div class="mb-3">
+                <FormField name="username" label="Username" value={user.username} disabled fieldClass="px-0" />
+                <FormField name="date_joined" label="Date joined" value={dateJoined} disabled fieldClass="px-0" inputClass="dateinput" />
+                <FormField
+                  name="email"
+                  type="email"
+                  label="Email"
+                  value={user.email}
+                  disabled={!!user.email}
+                  placeholder={user.email ? undefined : "Enter an email address"}
+                  maxlength={254}
+                  autocomplete="email"
+                  wrapperClass="mb-0"
+                  fieldClass="px-0"
+                />
+                {user.email && (
+                  <div class="form-group">
+                    <div id="div_id_send_review_email" class="custom-control custom-checkbox profile-form-field">
+                      <input type="checkbox" name="send_review_email" class="checkboxinput custom-control-input" id="id_send_review_email" checked={!!user.send_review_email} />
+                      <label for="id_send_review_email" class="custom-control-label">Email me when one of my reviews is accepted or rejected</label>
+                    </div>
+                  </div>
+                  <div id="send_review_email_errors" data-error-for="send_review_email" class="invalid-feedback" style="font-size: 15px"></div>
+                )}
+                <div class="mt-3">
+                  <button type="submit" class="btn btn-primary" id="button-id-save">Save</button>{" "}
+                  <div id="profile-form-success" class="col text-success text-center d-none" style="font-size: 20px"></div>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="col"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { ajaxForm } from "@/scripts/auth-forms";
+  import $ from "@/scripts/bootstrap";
+
+  // tab panes are "<hash>-noscroll" so setting the hash doesn't scroll to them;
+  // clicking the tab lets Bootstrap's data API switch to it
+  const hash = window.location.hash;
+  if (hash) {
+    // wait until every module script (including Bootstrap's) has run
+    document.addEventListener("DOMContentLoaded", () =>
+      [...document.querySelectorAll<HTMLAnchorElement>(".nav-tabs a")].find((a) => a.getAttribute("href") === `${hash}-noscroll`)?.click(),
+    );
+  }
+  // when a user changes tabs, change the url hash (without adding history)
+  $('.nav-tabs a[data-toggle="tab"]').on("shown.bs.tab", (e) =>
+    history.replaceState(undefined, "", (e.currentTarget as HTMLAnchorElement).hash.replace("-noscroll", "")),
+  );
+
+  const form = document.getElementById("profile-form") as HTMLFormElement;
+  const success = document.getElementById("profile-form-success")!;
+  ajaxForm(form, "/profile", (r) => {
+    if (r.success) {
+      success.textContent = r.message ?? "";
+      success.classList.replace("d-none", "d-inline");
+      const email = form.querySelector<HTMLInputElement>('[name="email"]')!;
+      if (email.value.trim() !== "" && !email.disabled) email.disabled = true;
+    } else {
+      success.textContent = "";
+      success.classList.replace("d-inline", "d-none");
+    }
+  });
+</script>

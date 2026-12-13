@@ -1,0 +1,87 @@
+---
+// "Sort By" controls (rating tri-state button + filter dropdown), applied
+// client-side to the ReviewsTable in the slot. Markup matches the live site.
+interface Props {
+  /** row attribute to filter on */
+  filterBy: "course" | "professor-id";
+  filterLabel?: string;
+  allLabel: string;
+  options: { value: string | number; label: string }[];
+}
+const { filterBy, filterLabel, allLabel, options } = Astro.props;
+---
+<reviews-controls data-filter-by={filterBy}>
+  <div>
+    <div class="input-group">
+      <div class="input-group-prepend ml-3">
+        <label class="input-group-text" for="course-select" style="border-bottom-left-radius: 0;">Sort By:</label>
+      </div>
+      {filterBy === "course" ? (
+        <>
+          <select name="course-select" id="course-select" class="custom-select form-control" data-filter>
+            <option value="">{allLabel}</option>
+            {options.map((o) => <option value={o.value}>{o.label}</option>)}
+          </select>
+          <div id="toggle-btn" class="btn-group"><button type="button" class="btn btn-secondary" style="text-align: center; min-width: 88.9px;" data-sort>Rating <i class="fas fa-sort"></i></button></div>
+        </>
+      ) : (
+        <>
+          <div id="toggle-btn" class="btn-group"><button type="button" class="btn btn-secondary" style="text-align: center; min-width: 86.45px;" data-sort>Rating <i class="fas fa-sort"></i></button></div>
+          <div class="input-group-prepend ml-3">
+            <label class="input-group-text" for="professor-filter" style="border-bottom-left-radius: 0;">{filterLabel}</label>
+          </div>
+          <div class="dropdown">
+            <select class="form-control text-white custom-select" name="professor-filter" id="professor-filter" data-filter>
+              <option selected value="">{allLabel}</option>
+              {options.map((o) => <option value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+  <slot />
+</reviews-controls>
+
+<script>
+  const STATES = [
+    { icon: "fas fa-sort", cmp: (a: HTMLElement, b: HTMLElement) => Number(a.dataset.index) - Number(b.dataset.index) },
+    { icon: "fas fa-sort-down", cmp: (a: HTMLElement, b: HTMLElement) => Number(b.dataset.rating) - Number(a.dataset.rating) || Number(a.dataset.index) - Number(b.dataset.index) },
+    { icon: "fas fa-sort-up", cmp: (a: HTMLElement, b: HTMLElement) => Number(a.dataset.rating) - Number(b.dataset.rating) || Number(a.dataset.index) - Number(b.dataset.index) },
+  ];
+  class ReviewsControls extends HTMLElement {
+    connectedCallback() {
+      const tbody = this.querySelector("table.reviews-table tbody")!;
+      const rows = [...tbody.querySelectorAll<HTMLTableRowElement>("tr[id^='review-']")];
+      rows.forEach((r, i) => (r.dataset.index = String(i)));
+      const attr = this.dataset.filterBy === "course" ? "course" : "professorId";
+      const sortBtn = this.querySelector<HTMLButtonElement>("[data-sort]")!;
+      const filter = this.querySelector<HTMLSelectElement>("[data-filter]")!;
+      let state = 0;
+
+      const apply = () => {
+        const sorted = [...rows].sort(STATES[state].cmp);
+        tbody.append(...sorted);
+        let visible = 0;
+        for (const row of sorted) {
+          const show = !filter.value || row.dataset[attr] === filter.value;
+          row.hidden = !show;
+          // keep zebra striping correct when rows are hidden
+          row.classList.toggle("is-odd", show && visible++ % 2 === 0);
+        }
+        tbody.closest("table")!.classList.toggle("table-striped", !filter.value);
+      };
+      sortBtn.addEventListener("click", () => {
+        state = (state + 1) % STATES.length;
+        sortBtn.querySelector("i")!.className = STATES[state].icon;
+        apply();
+      });
+      filter.addEventListener("change", apply);
+    }
+  }
+  customElements.define("reviews-controls", ReviewsControls);
+</script>
+
+<style is:global>
+  table.reviews-table:not(.table-striped) tr.is-odd > td { background-color: rgba(0, 0, 0, 0.05); }
+</style>
