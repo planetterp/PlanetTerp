@@ -63,7 +63,6 @@ const testudo = `https://app.testudo.umd.edu/soc/search?courseId=${course.name}&
 <Layout
   title={`${course.name} | PlanetTerp`}
   description={`View professor reviews and grade data for ${course.name} at the University of Maryland — College Park`}
-  charts
 >
   <br />
   <div class="container">
@@ -125,7 +124,7 @@ const testudo = `https://app.testudo.umd.edu/soc/search?courseId=${course.name}&
       </div>
       <div class="col-md-6" id="course-grades">
         {gradeData ? (
-          <GradeGraph title=" Grade Distribution" gradeData={gradeData} />
+          <GradeGraph title="Grade Distribution" gradeData={gradeData} />
         ) : (
           <h5 class="text-center">No grade data available for this course</h5>
         )}

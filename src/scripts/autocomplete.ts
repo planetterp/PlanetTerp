@@ -23,7 +23,11 @@ export function attachAutocomplete(input: HTMLInputElement): void {
   menu.className = "ui-autocomplete ui-front ui-menu";
   menu.setAttribute("role", "listbox");
   menu.style.display = "none";
-  document.body.appendChild(menu);
+  // in a modal <dialog> (the browser's top layer), the menu has to be inside it
+  // to show above it; it's then placed against the viewport
+  const dialog = input.closest("dialog");
+  if (dialog) menu.style.position = "fixed";
+  (dialog ?? document.body).appendChild(menu);
 
   let results: Result[] = [];
   let active = -1;
@@ -32,8 +36,8 @@ export function attachAutocomplete(input: HTMLInputElement): void {
 
   const position = () => {
     const rect = input.getBoundingClientRect();
-    menu.style.top = `${rect.bottom + window.scrollY}px`;
-    menu.style.left = `${rect.left + window.scrollX}px`;
+    menu.style.top = `${rect.bottom + (dialog ? 0 : window.scrollY)}px`;
+    menu.style.left = `${rect.left + (dialog ? 0 : window.scrollX)}px`;
     menu.style.width = `${rect.width}px`;
   };
 
@@ -115,6 +119,7 @@ export function attachAutocomplete(input: HTMLInputElement): void {
       e.preventDefault();
       select(results[active]);
     } else if (e.key === "Escape") {
+      e.preventDefault(); // close the menu, not a dialog it's in
       close();
     }
   });

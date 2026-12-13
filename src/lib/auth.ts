@@ -173,18 +173,6 @@ export async function usersWithModPermission(): Promise<{ id: number; email: str
 // ------------------------------------------------- forms / registration
 // Shared by the login, register, profile and password reset pages.
 
-/** Only allow same-site relative redirect targets (`/path`, not `//host`). */
-export function safeNext(next: string | null | undefined, fallback: string): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
-}
-
-/** `/login?next=<path>` (slashes left unquoted). */
-export function loginUrl(url: URL): string {
-  const next = encodeURIComponent(url.pathname + url.search).replaceAll("%2F", "/");
-  return `/login?next=${next}`;
-}
-
 /** A form field's value with surrounding whitespace stripped. */
 export const formString = (form: FormData, name: string) => {
   const v = form.get(name);

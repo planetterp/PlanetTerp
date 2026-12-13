@@ -1,0 +1,57 @@
+---
+// The rating input of the review forms, without JavaScript: five radio
+// buttons named "rating" over the star SVGs. CSS fills the gold stars up to
+// the hovered or checked one.
+interface Props {
+  id: string;
+  /** the checked rating, 1-5 */
+  value?: number;
+  /** the server said the rating is missing or wrong */
+  invalid?: boolean;
+}
+const { id, value = 0, invalid = false } = Astro.props;
+const STAR = "256.814,12.705 317.205,198.566 512.631,198.566 354.529,313.435 414.918,499.295 256.814,384.427 98.713,499.295 159.102,313.435 1.001,198.566 196.426,198.566";
+---
+<div id={id} class={`rateYo jq-ry-container p-0 pt-stars${invalid ? " pt-stars-invalid" : ""}`}>
+  <div class="jq-ry-group-wrapper">
+    {["jq-ry-normal-group", "jq-ry-rated-group"].map((group) => (
+      <div class={`${group} jq-ry-group`} aria-hidden="true">
+        {[1, 2, 3, 4, 5].map(() => (
+          <svg viewBox="0 12.705 512 486.59" fill={group === "jq-ry-rated-group" ? "gold" : "gray"}><polygon points={STAR} /></svg>
+        ))}
+      </div>
+    ))}
+    <div class="pt-star-inputs" role="radiogroup" aria-label="Rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <label><input type="radio" name="rating" value={n} checked={value === n} required aria-label={`${n} star${n > 1 ? "s" : ""}`} /></label>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  /* the radios split the stars into five columns; the gold copy is as wide as
+     the hovered star, else the checked one. Each star is a fifth of the
+     column, at least 20px */
+  .pt-stars { container-type: inline-size; position: relative; min-width: 100px; }
+  .pt-stars svg { flex: none; width: max(20px, 20cqw); height: max(20px, 20cqw); }
+  .pt-stars .jq-ry-group { display: flex; }
+  .pt-stars .jq-ry-rated-group { position: absolute; top: 0; left: 0; width: 0; overflow: hidden; }
+  .pt-star-inputs { position: absolute; inset: 0; z-index: 12; display: flex; }
+  .pt-star-inputs label { position: relative; flex: 1; margin: 0; cursor: pointer; }
+  /* at the bottom of its star, so the browser's "please select" message shows under the stars */
+  .pt-star-inputs input { position: absolute; left: 50%; bottom: 0; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .pt-stars:has(input:focus-visible) { outline: 2px solid #80bdff; outline-offset: 2px; }
+  .pt-stars:has(input:user-invalid) .jq-ry-normal-group svg,
+  .pt-stars-invalid:not(:has(input:checked)) .jq-ry-normal-group svg { fill: #dc3545; }
+  .pt-stars:has(input[value="1"]:checked) .jq-ry-rated-group { width: 20%; }
+  .pt-stars:has(input[value="2"]:checked) .jq-ry-rated-group { width: 40%; }
+  .pt-stars:has(input[value="3"]:checked) .jq-ry-rated-group { width: 60%; }
+  .pt-stars:has(input[value="4"]:checked) .jq-ry-rated-group { width: 80%; }
+  .pt-stars:has(input[value="5"]:checked) .jq-ry-rated-group { width: 100%; }
+  .pt-stars:has(label:nth-child(1):hover) .jq-ry-rated-group { width: 20%; }
+  .pt-stars:has(label:nth-child(2):hover) .jq-ry-rated-group { width: 40%; }
+  .pt-stars:has(label:nth-child(3):hover) .jq-ry-rated-group { width: 60%; }
+  .pt-stars:has(label:nth-child(4):hover) .jq-ry-rated-group { width: 80%; }
+  .pt-stars:has(label:nth-child(5):hover) .jq-ry-rated-group { width: 100%; }
+</style>

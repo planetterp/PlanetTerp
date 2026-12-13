@@ -3,9 +3,7 @@ import { execute, query, queryOne, transaction } from "./db";
 import type { User } from "./auth";
 import { sendHelpWebhook } from "./webhook";
 
-type Status = "verified" | "pending" | "rejected";
-const STATUSES: Status[] = ["verified", "pending", "rejected"];
-export const isStatus = (s: unknown): s is Status => STATUSES.includes(s as Status);
+export type Status = "verified" | "pending" | "rejected";
 
 type Professor = { id: number; name: string; slug: string | null; type: string; status: Status; created_at: Date };
 const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);
@@ -116,6 +114,29 @@ async function createAutoslug(name: string): Promise<string | null> {
   return slug;
 }
 
+/** The verified professors whose names are like an unverified professor's,
+ * with the courses of each: for a moderator to check before verifying. */
+export async function similarProfessors(id: number) {
+  const professor = await getProfessor(id);
+  if (!professor) return null;
+  const similar = await findSimilar(professor.name, 70);
+  return {
+    professor: { id: professor.id, name: professor.name, type: professor.type, courses: await professorCourses(professor.id) },
+    similar: await Promise.all(similar.map(async (p) => ({ id: p.id, name: p.name, slug: p.slug, courses: await professorCourses(p.id) }))),
+  };
+}
+
+/** The professor a moderator typed as a merge target: by slug, else by name. */
+export async function findMergeTarget(text: string): Promise<{ id: number } | { error: string }> {
+  const t = text.trim();
+  if (!t) return { id: -1 };
+  const bySlug = await queryOne<{ id: number }>("SELECT id FROM home_professor WHERE slug = ? AND status != 'rejected'", [t.toLowerCase()]);
+  if (bySlug) return bySlug;
+  const byName = await query<{ id: number }>("SELECT id FROM home_professor WHERE name = ? AND status != 'rejected' LIMIT 2", [t]);
+  if (byName.length > 1) return { error: "More than one professor has that name. Enter the slug instead." };
+  return byName[0] ?? { error: "The highlighted name doesn't exist" };
+}
+
 export async function verifyProfessor(id: number, status: Status, override: boolean) {
   const professor = await getProfessor(id);
   if (!professor) return { success: false, error_msg: "Professor not found" };
@@ -125,21 +146,13 @@ export async function verifyProfessor(id: number, status: Status, override: bool
     if (!slug) {
       if (!override) {
         const similar = await findSimilar(professor.name, 70);
-        if (similar.length) {
-          return {
-            success: false,
-            needs: "similar" as const,
-            professor: { id: professor.id, name: professor.name, type: professor.type, courses: await professorCourses(professor.id) },
-            similar: await Promise.all(similar.map(async (p) => ({ id: p.id, name: p.name, slug: p.slug, courses: await professorCourses(p.id) }))),
-          };
-        }
+        if (similar.length) return { success: false, needs: "similar" as const };
       }
       slug = await createAutoslug(professor.name);
       if (!slug) {
         return {
           success: false,
           needs: "slug" as const,
-          professor: { id: professor.id, name: professor.name, type: professor.type },
           message: `The name '${professor.name}' cannot be slugged automatically. Please enter a slug below.`,
         };
       }
@@ -259,3 +272,8 @@ export async function deleteProfessor(id: number) {
   });
   return { success: true, id, type: professor.type };
 }
+
+/** The id of the merge dialog for a subject (and a fixed target), for the
+ * buttons that open it and for the moderate action to reopen it with errors. */
+export const mergeDialogId = (subject: { id: number }, target?: { id: number }) =>
+  target ? `merge-modal-${subject.id}-${target.id}` : `merge-modal-${subject.id}`;

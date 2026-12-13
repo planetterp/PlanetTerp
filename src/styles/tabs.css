@@ -1,0 +1,31 @@
+/* Bootstrap 4 tabs. Markup:
+     <div class="pt-tabs">
+       <ul class="nav nav-tabs"><li class="nav-item"><a class="nav-link" href="#reviews">…</a></li>…</ul>
+       <div class="tab-content"><div class="tab-pane" id="reviews">…</div>…</div>
+     </div>
+   A tab is a link to its pane's id. With JavaScript (src/scripts/tabs.ts adds
+   .pt-js), a click switches the .active pane and tab without moving the page.
+   Without it, the pane in the URL hash (:target) shows, or the first one; the
+   nth tab looks active while the nth pane shows (up to four tabs). */
+.pt-tabs.pt-js > .tab-content > .tab-pane.active,
+.pt-tabs:not(.pt-js) > .tab-content > .tab-pane:target,
+.pt-tabs:not(.pt-js):not(:has(> .tab-content > .tab-pane:target)) > .tab-content > .tab-pane:first-child {
+  display: block;
+  animation: pt-tab-fade 0.15s linear; /* Bootstrap's .fade */
+}
+@keyframes pt-tab-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pt-tabs > .tab-content > .tab-pane { animation: none !important; }
+}
+
+/* Bootstrap's .nav-tabs .nav-link.active */
+.pt-tabs.pt-js > .nav-tabs > .nav-item > .nav-link.active,
+.pt-tabs:not(.pt-js):not(:has(> .tab-content > .tab-pane:target)) > .nav-tabs > .nav-item:nth-child(1) > .nav-link,
+.pt-tabs:not(.pt-js):has(> .tab-content > .tab-pane:nth-child(1):target) > .nav-tabs > .nav-item:nth-child(1) > .nav-link,
+.pt-tabs:not(.pt-js):has(> .tab-content > .tab-pane:nth-child(2):target) > .nav-tabs > .nav-item:nth-child(2) > .nav-link,
+.pt-tabs:not(.pt-js):has(> .tab-content > .tab-pane:nth-child(3):target) > .nav-tabs > .nav-item:nth-child(3) > .nav-link,
+.pt-tabs:not(.pt-js):has(> .tab-content > .tab-pane:nth-child(4):target) > .nav-tabs > .nav-item:nth-child(4) > .nav-link {
+  color: #495057;
+  background-color: #fff;
+  border-color: #dee2e6 #dee2e6 #fff;
+}

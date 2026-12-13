@@ -1,4 +1,5 @@
 ---
+import { actions } from "astro:actions";
 import Layout from "@/layouts/Layout.astro";
 import GradeGraph from "@/components/GradeGraph.astro";
 import ReviewsTable from "@/components/ReviewsTable.astro";
@@ -7,7 +8,7 @@ import ReviewsControls from "@/components/reviews/ReviewsControls.astro";
 import ProfessorModTools from "@/components/admin/ProfessorModTools.astro";
 import { query, queryOne } from "@/lib/db";
 import { professorGraphData, RECENT_SQL } from "@/lib/grades";
-import { createReview, getReviews } from "@/lib/reviews";
+import { createReview, getReviews, reviewView } from "@/lib/reviews";
 import { validateReviewForm } from "@/lib/review-form";
 import { sendUpdatesWebhook } from "@/lib/webhook";
 import { pluralize } from "@/lib/text";
@@ -16,29 +17,42 @@ type Professor = { id: number; name: string; slug: string; type: string };
 const findProfessor = (slug: string) =>
   queryOne<Professor>("SELECT id, name, slug, type FROM home_professor WHERE status = 'verified' AND slug = ?", [slug]);
 
-// Submitting a review (the form posts back to this page)
-if (Astro.request.method === "POST") {
-  const form = await Astro.request.formData();
-  const professor = await findProfessor(String(form.get("slug") ?? Astro.params.slug));
-  if (!professor) return Response.json({ success: false, errors: { content: "Unknown professor." } }, { status: 404 });
-  const { errors, data } = await validateReviewForm(form);
-  if (Object.keys(errors).length) return Response.json({ success: false, errors });
-  const user = Astro.locals.user;
-  await createReview({
-    professorId: professor.id,
-    courseId: data.courseId,
-    userId: user?.id ?? null,
-    content: data.content,
-    rating: data.rating,
-    grade: data.grade,
-    anonymous: !!user && data.anonymous,
-  });
-  sendUpdatesWebhook(Astro.url.origin);
-  return Response.json({ success: true });
-}
+// a moderator form (src/actions) that unverified, renamed or merged this
+// professor: this page is gone, so go where it says
+const moderated = Astro.getActionResult(actions.moderate);
+if (moderated?.data?.redirect) return Astro.redirect(moderated.data.redirect, 303);
 
 const professor = await findProfessor(Astro.params.slug!);
 if (!professor) return Astro.rewrite("/404");
+
+// Submitting a review (the form posts back to this page): save it and come
+// back to ?reviewed=1, or show the form again, open, with the errors
+let reviewErrors: Record<string, string> | undefined;
+let reviewValues: Record<string, string> | undefined;
+// (a moderator form posts here too, handled by the action above)
+if (Astro.request.method === "POST" && !moderated) {
+  const form = await Astro.request.formData();
+  const { errors, data } = await validateReviewForm(form);
+  if (Object.keys(errors).length) {
+    reviewErrors = errors;
+    reviewValues = Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
+    Astro.response.status = 422;
+  } else {
+    const user = Astro.locals.user;
+    await createReview({
+      professorId: professor.id,
+      courseId: data.courseId,
+      userId: user?.id ?? null,
+      content: data.content,
+      rating: data.rating,
+      grade: data.grade,
+      anonymous: !!user && data.anonymous,
+    });
+    sendUpdatesWebhook(Astro.url.origin);
+    return Astro.redirect(`/professor/${professor.slug}?reviewed=1`, 303);
+  }
+}
+const reviewed = Astro.url.searchParams.get("reviewed") === "1";
 
 const [reviews, coursesTaught, coursesGraded] = await Promise.all([
   getReviews({ professorId: professor.id, status: "verified", order: "newest" }),
@@ -60,14 +74,15 @@ const coursesReviewed = [...new Set(reviews.map((r) => r.course_name).filter((c)
 const recentCourses = coursesTaught.filter((c) => c.is_recent).map((c) => c.name);
 
 const numReviews = reviews.length;
+const view = reviewView(Astro.url.searchParams, "course");
 const averageRating = numReviews ? reviews.reduce((s, r) => s + r.rating, 0) / numReviews : null;
 const isMod = !!Astro.locals.user?.isMod;
 const typeLabel = professor.type; // "professor" | "TA"
+import Dialog from "@/components/Dialog.astro";
 ---
 <Layout
   title={`${professor.name} | PlanetTerp`}
   description={`View reviews and grade data for ${professor.name} at the University of Maryland — College Park.`}
-  charts={!!gradeData}
 >
   <br />
   <div class="container mw-100 px-5">
@@ -108,24 +123,33 @@ const typeLabel = professor.type; // "professor" | "TA"
         <br />
         {gradeData && (
           <div class="text-center">
-            <button id="grades-button" class="btn btn-primary btn-sm btn-info mt-3" data-toggle="modal" data-target="#grades-modal">View grade data for this {typeLabel}</button>
+            <button type="button" id="grades-button" class="btn btn-primary btn-sm btn-info mt-3" commandfor="grades-modal" command="show-modal">View grade data for this {typeLabel}</button>
           </div>
         )}
       </div>
     </div>
   </div>
 
-  <div class="review-container mb-3" style="text-align: center;">
-    <button id="review-btn" class="btn btn-primary">Review this {typeLabel}</button>
-    <div id="review-form-container" style="display: none;">
-      <ReviewForm type="review" action={`/professor/${professor.slug}`} slug={professor.slug} courses={coursesTaught.map((c) => c.name)} />
+  {reviewed && (
+    <>
+      <input type="checkbox" class="pt-dismiss" id="dismiss-reviewed" aria-label="Dismiss" />
+      <div class="alert alert-success text-center w-75 mx-auto">
+        <label class="close mb-0" for="dismiss-reviewed" aria-hidden="true">&times;</label>
+        Review submitted successfully!
+      </div>
+    </>
+  )}
+  <details class="review-container mb-3" style="text-align: center;" open={!!reviewErrors}>
+    <summary id="review-btn" class="btn btn-primary">Review this {typeLabel}</summary>
+    <div id="review-form-container">
+      <ReviewForm action={`/professor/${professor.slug}`} courses={coursesTaught.map((c) => c.name)} errors={reviewErrors} values={reviewValues} />
     </div>
-  </div>
+  </details>
 
   {numReviews > 0 ? (
-    <ReviewsControls filterBy="course" allLabel="All Courses" options={coursesReviewed.map((c) => ({ value: c, label: c }))}>
+    <ReviewsControls view={view} allLabel="All Courses" options={coursesReviewed.map((c) => ({ value: c, label: c }))}>
       <div id="reviews-table-container" class="px-3">
-        <ReviewsTable reviews={reviews} columns={isMod ? ["information", "review", "action"] : ["information", "review"]} emptyText="" />
+        <ReviewsTable reviews={reviews} view={view} columns={isMod ? ["information", "review", "action"] : ["information", "review"]} emptyText="" />
       </div>
     </ReviewsControls>
   ) : (
@@ -135,33 +159,8 @@ const typeLabel = professor.type; // "professor" | "TA"
   )}
 
   {gradeData && (
-    <div class="modal fade" id="grades-modal" tabindex="-1" role="dialog" aria-labelledby="grades-modal-label">
-      <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h4 class="modal-title" id="grades-modal-label">Grades</h4>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-              <span aria-hidden="true" style="float: left">&times;</span>
-            </button>
-          </div>
-          <div class="modal-body text-center">
-            <GradeGraph title={`${professor.name} Grade Distribution`} gradeData={gradeData} lookupByCourses={gradedNames} mobileSquare />
-          </div>
-        </div>
-      </div>
-    </div>
+    <Dialog id="grades-modal" title="Grades" titleTag="h4" bodyClass="text-center">
+      <GradeGraph title="Grade Distribution" gradeData={gradeData} lookupByCourses={gradedNames} mobileSquare />
+    </Dialog>
   )}
 </Layout>
-
-
-<script>
-  const btn = document.getElementById("review-btn")!;
-  const container = document.getElementById("review-form-container")!;
-  let open = false;
-  btn.addEventListener("click", () => {
-    open = !open;
-    btn.style.animation = `${open ? "opening" : "closing"} 0.5s linear forwards`;
-    container.style.display = open ? "grid" : "none";
-    if (open) container.querySelector("review-form")?.dispatchEvent(new Event("review-form:shown"));
-  });
-</script>

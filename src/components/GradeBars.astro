@@ -1,0 +1,147 @@
+---
+// One grade distribution as a bar graph, in HTML and CSS: seven columns (A to
+// other), each a stack of up to three bars (the - grade, the flat grade, the +
+// grade) with heights in % of the top tick. Hovering or focusing a bar shows
+// its share. It is laid out like the Chart.js graph the site used to draw.
+import type { GradeData } from "@/lib/grades";
+
+interface Props {
+  title: string;
+  data: GradeData;
+  /** square on narrow screens, for a taller, more legible graph */
+  mobileSquare?: boolean;
+}
+const { title, data, mobileSquare = false } = Astro.props;
+
+const LABELS = ["A", "B", "C", "D", "F", "W", "other"];
+// suffix: the grade's + or -, which is also its dataset's label in Chart.js
+type Part = { suffix: string; value: number; kind: "minus" | "flat" | "plus" | "fail" | "other" };
+// bottom to top, like Chart.js stacks its datasets
+const columns: Part[][] = LABELS.map((label, i) => {
+  const parts: Part[] = [];
+  if (i < 4) parts.push({ suffix: "-", value: data.data_minus[i] ?? 0, kind: "minus" });
+  parts.push({ suffix: "", value: data.data_flat[i] ?? 0, kind: i < 4 ? "flat" : i < 6 ? "fail" : "other" });
+  if (i < 4) parts.push({ suffix: "+", value: data.data_plus[i] ?? 0, kind: "plus" });
+  return parts;
+});
+
+// the axis: round the tallest column up to a step of 5 or 10
+const tallest = Math.max(1, ...columns.map((parts) => parts.reduce((sum, p) => sum + p.value, 0)));
+const step = tallest > 50 ? 10 : 5;
+const top = Math.ceil(tallest / step) * step;
+const ticks = Array.from({ length: top / step + 1 }, (_, i) => top - i * step);
+const pct = (n: number) => `${(n / top) * 100}%`;
+---
+<figure class:list={["pt-grade-bars", { "pt-grade-bars-square": mobileSquare }]} style={`--ticks: ${ticks.length - 1}`}>
+  <figcaption class="pt-grade-bars-title">{title}</figcaption>
+  <ul class="pt-grade-bars-legend" aria-hidden="true">
+    <li><span class="pt-swatch pt-plus"></span>+</li>
+    <li><span class="pt-swatch pt-flat"></span><span></span></li>
+    <li><span class="pt-swatch pt-minus"></span>-</li>
+  </ul>
+  <div class="pt-grade-bars-body">
+    <span class="pt-grade-bars-ylabel">% of students</span>
+    <ol class="pt-grade-bars-axis" aria-hidden="true">
+      {ticks.map((t) => <li>{t}</li>)}
+    </ol>
+    <div class="pt-grade-bars-plot">
+      {columns.map((parts, i) => (
+        <div class="pt-grade-bars-column">
+          <div class="pt-grade-bars-area"><div class="pt-grade-bars-stack">
+            {parts.filter((p) => p.value > 0).map((p) => (
+              <div class={`pt-bar pt-${p.kind}`} style={`height: ${pct(p.value)}`} tabindex="0">
+                <span class="pt-bar-tip" role="tooltip"><strong>{LABELS[i]}{p.suffix}</strong><span class="pt-bar-tip-box"></span>{p.suffix && `${p.suffix}: `}{p.value}</span>
+              </div>
+            ))}
+          </div></div>
+          <span class="pt-grade-bars-label">{LABELS[i]}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+</figure>
+
+<style is:global>
+  /* 5:4 and as wide as its container: title and legend above, the axis on
+     the left, the labels below */
+  .pt-grade-bars { display: flex; flex-direction: column; width: 100%; aspect-ratio: 5 / 4; margin: 0; font-size: 12px; color: #666; }
+  @media (max-width: 800px) { .pt-grade-bars-square { aspect-ratio: 1; } }
+  .pt-grade-bars-title { text-align: center; font-weight: bold; line-height: 1.2; padding: 10px 0 10px; }
+  /* laid out as Chart.js's: each item is its box, 6px, and its label (the
+     gap is there even with no label), then 10px, the last one's too */
+  .pt-grade-bars-legend { display: flex; justify-content: center; list-style: none; margin: 0 0 18px; padding: 0; line-height: 12px; }
+  .pt-grade-bars-legend li { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
+  .pt-swatch { display: inline-block; width: 40px; height: 12px; border: 2px solid rgba(29, 77, 0, 1); }
+
+  /* the title and legend are centered on the whole graph; the plot keeps
+     17px clear on its right */
+  .pt-grade-bars-body { flex: 1; display: grid; grid-template-columns: auto auto 1fr; min-height: 0; padding-right: 17px; }
+  /* centered on the plot, not the column labels below it; turned to read
+     upwards, so its top padding is the one at the bottom */
+  .pt-grade-bars-ylabel { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; padding: 28px 0 0; }
+  /* tick labels, spread from the top line to the bottom one */
+  .pt-grade-bars-axis { display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: -0.5em 0 calc(28px - 0.5em); padding: 0 3px 0 6px; text-align: right; }
+  /* The lines, as backgrounds, which take no room: the bars reach the zero
+     line and cover its top half, as Chart.js's do. Like Chart.js's, every
+     line is a light gridline but the zero line, and each runs 10px past the
+     axes as a tick mark: the first 10px of the plot, and 10px into the
+     column labels */
+  .pt-grade-bars-plot {
+    --grid: rgba(0, 0, 0, 0.1);
+    --zero: rgba(0, 0, 0, 0.25);
+    display: flex;
+    padding-left: 10px;
+    background:
+      linear-gradient(var(--zero), var(--zero)) 0 calc(100% - 28px + 0.5px) / 100% 1px no-repeat,
+      linear-gradient(var(--grid), var(--grid)) 10px 0 / 1px calc(100% - 28px + 10px) no-repeat,
+      repeating-linear-gradient(to top, var(--grid) 0 1px, transparent 1px calc(100% / var(--ticks))) 0 0 / 100% calc(100% - 28px + 0.5px) no-repeat;
+  }
+  .pt-grade-bars-column { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  /* a column's bars take 72% of it, as Chart.js's do (80% of 90%) */
+  .pt-grade-bars-area { flex: 1; display: flex; justify-content: center; }
+  /* the gridlines between columns */
+  .pt-grade-bars-column + .pt-grade-bars-column { background: linear-gradient(var(--grid), var(--grid)) 0 0 / 1px calc(100% - 28px + 10px) no-repeat; }
+  .pt-grade-bars-stack { width: 72%; display: flex; flex-direction: column-reverse; }
+  .pt-grade-bars-label { height: 28px; line-height: 20px; text-align: center; }
+
+  /* edges like Chart.js's: top, left and right (never the bottom), drawn
+     inside the bar, so a bar thinner than 2px is all edge, not taller */
+  .pt-bar {
+    position: relative; background: var(--fill);
+    box-shadow: inset 2px 0 var(--edge), inset -2px 0 var(--edge), inset 0 2px var(--edge);
+  }
+  .pt-swatch { background: var(--fill); }
+  /* each kind's colors, and Chart.js's hover colors for them: 50% more
+     saturated and 10% darker */
+  .pt-minus { --fill: rgba(58, 215, 65, 0.4); --hover-fill: rgba(1, 245, 12, 0.4); }
+  .pt-flat { --fill: rgba(25, 140, 35, 0.5); --hover-fill: rgba(0, 148, 13, 0.5); }
+  .pt-plus { --fill: rgba(6, 74, 12, 0.7); --hover-fill: rgba(0, 72, 6, 0.7); }
+  .pt-minus, .pt-flat, .pt-plus { --edge: rgba(29, 77, 0, 1); --hover-edge: rgba(26, 69, 0, 1); }
+  .pt-fail { --fill: rgba(226, 0, 0, 0.7); --hover-fill: rgba(203, 0, 0, 0.7); --edge: rgba(196, 0, 0, 1); --hover-edge: rgba(176, 0, 0, 1); }
+  .pt-other { --fill: rgba(217, 217, 217, 0.4); --hover-fill: rgba(195, 195, 195, 0.4); --edge: rgba(201, 201, 201, 1); --hover-edge: rgba(181, 181, 181, 1); }
+  .pt-bar:hover, .pt-bar:focus-visible { --fill: var(--hover-fill); --edge: var(--hover-edge); outline: none; }
+
+  /* Chart.js's tooltip, while a bar is hovered or focused: beside the middle
+     of the bar's top, with a 5px caret 2px from it; the grade in bold, then a
+     box of the bar's colors and the value, labelled with the + or - */
+  .pt-bar-tip {
+    display: none; position: absolute; top: 0; left: calc(50% + 7px); transform: translateY(-50%); z-index: 2;
+    background: rgba(0, 0, 0, 0.8); color: #fff; border-radius: 6px; padding: 6px; white-space: nowrap;
+    font-size: 12px; line-height: 14px; text-align: left;
+  }
+  .pt-bar-tip strong { display: block; margin-bottom: 6px; line-height: 12px; }
+  .pt-bar-tip-box {
+    display: inline-block; width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px;
+    border: 1px solid var(--edge); background: linear-gradient(var(--fill), var(--fill)), #fff;
+  }
+  .pt-bar-tip::before {
+    content: ""; position: absolute; top: 50%; right: 100%; margin-top: -5px;
+    border: 5px solid transparent; border-left-width: 0; border-right-color: rgba(0, 0, 0, 0.8);
+  }
+  /* from the middle of the plot on (D to other), they open to the left */
+  .pt-grade-bars-column:nth-child(n + 4) .pt-bar-tip { left: auto; right: calc(50% + 7px); }
+  .pt-grade-bars-column:nth-child(n + 4) .pt-bar-tip::before { right: auto; left: 100%; border-width: 5px 0 5px 5px; border-color: transparent transparent transparent rgba(0, 0, 0, 0.8); }
+  .pt-bar:hover > .pt-bar-tip, .pt-bar:focus-visible > .pt-bar-tip { display: block; }
+  /* raised, so its tip shows over the other columns */
+  .pt-bar:hover, .pt-bar:focus-visible { z-index: 1; }
+</style>

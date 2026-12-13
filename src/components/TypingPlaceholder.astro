@@ -1,0 +1,110 @@
+---
+/**
+ * The home page search box's "typing" placeholder, in CSS instead of
+ * JavaScript. Same timing per example: type one character every 50 ms, blink a
+ * "|" three times (500 ms on, 500 ms off), erase one character every 50 ms. The
+ * server shuffles the examples on each page load, and the cycle repeats in that
+ * order. It hides while the box has text.
+ *
+ * How: --pt-t counts milliseconds through the whole cycle. Each example starts
+ * at --b; each character is shown from --b + --s to --b + --e (opacity 1 inside
+ * that window, 0 outside). Hidden characters still take space, but they are
+ * always at the end of the text, so nothing moves.
+ *
+ * Put it right after the input, inside a positioned .pt-typing-box that also
+ * contains the input (#main-search).
+ */
+const VALUES = ["CMSC131", "Tyrion Lannister", "MATH140", "Jon Snow", "Ned Stark", "Daenerys Targaryen",
+  "Cersei Lannister", "PSYC406", "AMST340", "PHYS", "FILM3", "DANC138D"];
+
+const shuffled = [...VALUES];
+for (let i = shuffled.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+}
+
+const STEP = 50;
+const BLINK = 500;
+// Times are relative to the example's start (--b).
+let start = 0;
+const examples = shuffled.map((text) => {
+  const typed = (text.length + 1) * STEP; // fully typed; the cursor starts blinking
+  const erase = typed + 5 * BLINK; // erasing starts
+  const chars = [...text].map((char, k) => ({ char, s: (k + 1) * STEP, e: erase + (text.length - k) * STEP }));
+  const cursor = [0, 2, 4].map((i) => [typed + i * BLINK, typed + (i + 1) * BLINK]);
+  const duration = erase + (text.length + 1) * STEP;
+  const b = start;
+  start += duration;
+  return { chars, cursor, b };
+});
+const total = start;
+const on = (a: number, b: number) =>
+  `clamp(0, (var(--pt-t) - var(--b) - ${a}) * 10, 1) * clamp(0, (var(--b) + ${b} - var(--pt-t)) * 10, 1)`;
+---
+
+<span class="pt-typing" aria-hidden="true" style={`--pt-total: ${total}`}>{
+  examples.map(({ chars, cursor, b }) => (
+    <span style={`--b:${b}`}>{chars.map(({ char, s, e }) => <span style={`--s:${s};--e:${e}`}>{char}</span>)}<span
+        style={`opacity: calc(${cursor.map(([a, b]) => on(a, b)).join(" + ")})`}>|</span></span>
+  ))
+}</span>
+
+<style is:global>
+  /* The animation runs --pt-p from 0 to 1 and --pt-t (ms into the cycle) is
+     computed from it: Firefox doesn't animate a keyframe value that uses var(). */
+  @property --pt-p {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @property --pt-t {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @keyframes pt-typing {
+    to {
+      --pt-p: 1;
+    }
+  }
+  .pt-typing {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pt-typing-box #main-search::placeholder {
+      color: transparent;
+    }
+    .pt-typing {
+      display: grid;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 4;
+      /* .form-control-lg's padding and border */
+      padding: calc(0.5rem + 1px) calc(1rem + 1px);
+      font-size: 1.25rem;
+      line-height: 1.5;
+      color: #6c757d;
+      white-space: pre;
+      text-align: left;
+      pointer-events: none;
+      animation: pt-typing calc(var(--pt-total) * 1ms) linear infinite;
+      --pt-t: calc(var(--pt-p) * var(--pt-total));
+    }
+    /* placeholder gray in both themes (the dark theme makes text white) */
+    .pt-typing span {
+      color: inherit;
+    }
+    .pt-typing > span {
+      grid-area: 1 / 1;
+    }
+    .pt-typing > span > span[style^="--s"] {
+      opacity: calc(
+        clamp(0, (var(--pt-t) - var(--b) - var(--s)) * 10, 1) * clamp(0, (var(--b) + var(--e) - var(--pt-t)) * 10, 1)
+      );
+    }
+    .pt-typing-box:has(#main-search:not(:placeholder-shown)) .pt-typing {
+      visibility: hidden;
+    }
+  }
+</style>

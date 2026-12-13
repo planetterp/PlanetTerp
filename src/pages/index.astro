@@ -2,16 +2,17 @@
 import Layout from "@/layouts/Layout.astro";
 import GradeGraph from "@/components/GradeGraph.astro";
 import Stars from "@/components/Stars.astro";
+import CountUp from "@/components/CountUp.astro";
+import TypingPlaceholder from "@/components/TypingPlaceholder.astro";
 import { query, queryOne } from "@/lib/db";
 import { graphData } from "@/lib/grades";
+import { homeCounts } from "@/lib/home";
 
 const site = Astro.url.origin;
+// /add_professor redirects here once the Add Professor/TA form is saved
+const professorAdded = Astro.url.searchParams.get("added") === "professor";
 const [counts, recentReviews, organization, gradeData] = await Promise.all([
-  queryOne<{ courses: number; professors: number; reviews: number; grades: number }>(`
-    SELECT (SELECT COUNT(*) FROM home_course) AS courses,
-           (SELECT COUNT(*) FROM home_professor WHERE status = 'verified') AS professors,
-           (SELECT COUNT(*) FROM home_review WHERE status = 'verified') AS reviews,
-           (SELECT COUNT(*) FROM home_grade) AS grades`),
+  homeCounts(),
   query<{ content: string; rating: number; anonymous: number; prof_name: string; prof_slug: string; course_name: string | null; username: string | null }>(`
     SELECT r.content, r.rating, r.anonymous, p.name AS prof_name, p.slug AS prof_slug,
            c.name AS course_name, u.username
@@ -29,7 +30,7 @@ const [counts, recentReviews, organization, gradeData] = await Promise.all([
 const isMod = !!Astro.locals.user?.isMod;
 const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
 ---
-<Layout title="Home | PlanetTerp" charts>
+<Layout title="Home | PlanetTerp" scripts={false}>
   <Fragment slot="head">
     <meta property="og:title" content="PlanetTerp" />
     <meta property="og:description" content="A community for students at the University of Maryland — College Park containing grade data, professor reviews, tools, and more." />
@@ -39,6 +40,14 @@ const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
   </Fragment>
 
   <div class="mx-auto" style="width: 85%;">
+    {professorAdded && (
+      <>
+        <input type="checkbox" class="pt-dismiss" id="dismiss-added" aria-label="Dismiss" />
+        <div class="alert alert-success text-center mt-3 mb-0" role="status">
+          Review submitted successfully! <label class="close mb-0" for="dismiss-added" aria-hidden="true">&times;</label>
+        </div>
+      </>
+    )}
     <div class="mt-3 text-center">
       <h1 style="font-weight: bold;">Welcome to PlanetTerp</h1>
       <p style="font-size: 15px; margin-top: -10px;"><em>a community for students at the university of maryland</em></p>
@@ -47,8 +56,9 @@ const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
     <div class="mb-3 mx-auto" style="width: 85%;">
       <form action="/search" class="text-center">
         <label for="main-search" style="font-size: 1.75rem; font-weight: 500;">Search for a course, professor, or teaching assistant</label>
-        <div class="input-group">
-          <input type="search" id="main-search" name="query" class="form-control form-control-lg" placeholder="Search..." data-autocomplete="professor,course" data-autocomplete-action="navigate" />
+        <div class="input-group pt-typing-box">
+          <input type="search" id="main-search" name="query" required class="form-control form-control-lg" placeholder="Search..." data-autocomplete="professor,course" data-autocomplete-action="navigate" />
+          <TypingPlaceholder />
           <div class="input-group-append">
             <button type="submit" class="btn btn-primary">Search</button>
           </div>
@@ -67,10 +77,10 @@ const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
 
       <div class="col-sm-12 col-md-4 text-center homepage-stats">
         <h3><strong>PlanetTerp includes...</strong></h3>
-        <h3><span data-count={counts!.courses}>{counts!.courses}</span> courses</h3>
-        <h3><span data-count={counts!.professors}>{counts!.professors}</span> professors</h3>
-        <h3><span data-count={counts!.reviews}>{counts!.reviews}</span> reviews</h3>
-        <h3><span data-count={counts!.grades}>{counts!.grades}</span> course grades</h3>
+        <h3><CountUp value={counts!.courses} /> courses</h3>
+        <h3><CountUp value={counts!.professors} /> professors</h3>
+        <h3><CountUp value={counts!.reviews} /> reviews</h3>
+        <h3><CountUp value={counts!.grades} /> course grades</h3>
       </div>
     </div>
 
@@ -93,65 +103,9 @@ const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
         ))}
       </div>
       <div class="col pb-4">
-        {gradeData && <GradeGraph title=" Grade Distribution" gradeData={gradeData} />}
+        {gradeData && <GradeGraph title="Grade Distribution" gradeData={gradeData} />}
       </div>
     </div>
   </div>
 </Layout>
 
-<script>
-  // count-up animation for the stats
-  document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-    const total = Number(el.dataset.count);
-    const step = Math.floor(total / (4 * 240));
-    let i = 0;
-    const tick = () => {
-      i += step;
-      const done = i > total || step === 0;
-      if (done) i = total;
-      el.textContent = i.toLocaleString();
-      if (!done) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-
-  // typewriter placeholder, until the user types something
-  const search = document.getElementById("main-search") as HTMLInputElement;
-  const values = ["CMSC131", "Tyrion Lannister", "MATH140", "Jon Snow", "Ned Stark", "Daenerys Targaryen", "Cersei Lannister", "PSYC406", "AMST340", "PHYS", "FILM3", "DANC138D"];
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const shuffle = <T,>(a: T[]) => {
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  };
-  (async () => {
-    let last: string | undefined;
-    while (true) {
-      shuffle(values);
-      while (last === values[0]) shuffle(values);
-      for (const s of values) {
-        for (let j = 0; j <= s.length; j++) {
-          search.placeholder = s.substring(0, j);
-          await sleep(50);
-        }
-        for (let j = 1; j <= 3; j++) {
-          search.placeholder += "|";
-          await sleep(500);
-          search.placeholder = search.placeholder.slice(0, -1);
-          if (j !== 3) await sleep(500);
-        }
-        for (let j = search.placeholder.length; j >= 0; j--) {
-          search.placeholder = search.placeholder.substring(0, j);
-          await sleep(50);
-        }
-        if (search.value !== "") {
-          search.placeholder = "";
-          return;
-        }
-        last = s;
-      }
-    }
-  })();
-</script>

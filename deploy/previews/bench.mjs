@@ -29,7 +29,7 @@ const pages = [
   ["Professor: Nelson Padua-Perez", "/professor/padua-perez"],
   ["Search", "/search?query=engl"],
   ["Grades", "/grades"],
-  ["Grades: CMSC131", "/grades", { course: "CMSC131" }],
+  ["Grades: CMSC131", "/grades?course=CMSC131"],
   ["Course difficulty", "/tools/coursedifficulty"],
   ["API", "/api/v1"],
   ["API: courses", "/api/v1/courses"],
@@ -46,16 +46,11 @@ const pages = [
   ["API: search", "/api/v1/search?query=engl"],
 ];
 
-// `form` makes it a form POST; the Origin header must match or the site rejects it
 // Cloudflare only adds its Server-Timing header to requests that accept HTML;
 // its cfOrigin value is how long it waited on the server (no GitHub-to-Cloudflare network)
-async function time(url, form) {
-  const headers = { Accept: "text/html" };
-  const init = form
-    ? { method: "POST", body: new URLSearchParams(form), headers: { ...headers, Origin: new URL(url).origin } }
-    : { headers };
+async function time(url) {
   const start = performance.now();
-  const res = await fetch(url, { redirect: "manual", ...init });
+  const res = await fetch(url, { redirect: "manual", headers: { Accept: "text/html" } });
   await res.arrayBuffer();
   const server = (res.headers.get("server-timing") ?? "").match(/cfOrigin;dur=([\d.]+)/)?.[1];
   return { ms: performance.now() - start, server: server == null ? null : Number(server), status: res.status };
@@ -66,11 +61,8 @@ const fmt = (ms) => (ms < 10 ? ms.toFixed(1) : Math.round(ms).toString());
 // Everything a browser downloads from the site for a page: the response, and for
 // HTML its stylesheets, scripts, images and icon, plus the fonts those stylesheets
 // use and the modules those scripts import (one level: nothing further is followed). Other sites' files (analytics, ads) are left out.
-async function pageSize(url, form) {
-  const init = form
-    ? { method: "POST", body: new URLSearchParams(form), headers: { Origin: new URL(url).origin } }
-    : {};
-  const res = await fetch(url, { redirect: "manual", ...init });
+async function pageSize(url) {
+  const res = await fetch(url, { redirect: "manual" });
   const body = Buffer.from(await res.arrayBuffer());
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return { html: body.length, total: body.length };
 
@@ -200,7 +192,7 @@ if (!chrome) console.error("No Chrome found (set CHROME): skipping the browser m
 const median = (list) => (list.length ? percentile([...list].sort((a, b) => a - b), 50) : null);
 
 const rows = [];
-for (const [label, path, form] of pages) {
+for (const [label, path] of pages) {
   const first = {};
   const samples = { base: [], head: [] };
   const serverSamples = { base: [], head: [] };
@@ -208,7 +200,7 @@ for (const [label, path, form] of pages) {
   const sizes = {};
   async function request(site) {
     try {
-      const { ms, server, status } = await time(sites[site] + path, form);
+      const { ms, server, status } = await time(sites[site] + path);
       statuses[site].add(status);
       return { ms, server };
     } catch {
@@ -218,7 +210,7 @@ for (const [label, path, form] of pages) {
   }
   // the page's first request, before anything else has requested it
   for (const site of ["base", "head"]) first[site] = (await request(site))?.ms ?? null;
-  for (const site of ["base", "head"]) sizes[site] = await pageSize(sites[site] + path, form).catch(() => ({ html: 0, total: 0 }));
+  for (const site of ["base", "head"]) sizes[site] = await pageSize(sites[site] + path).catch(() => ({ html: 0, total: 0 }));
   for (let i = 0; i < ROUNDS; i++) {
     for (const site of ["base", "head"]) {
       const r = await request(site);
@@ -226,10 +218,9 @@ for (const [label, path, form] of pages) {
       if (r?.server != null) serverSamples[site].push(r.server);
     }
   }
-  // in Chrome, alternating sites so both see the same network; not for a form
-  // POST, which a page load can't send
+  // in Chrome, alternating sites so both see the same network
   const loads = { base: [], head: [] };
-  for (let i = 0; chrome && !form && i < BROWSER_ROUNDS; i++) {
+  for (let i = 0; chrome && i < BROWSER_ROUNDS; i++) {
     for (const site of ["base", "head"]) {
       const r = await chrome.load(sites[site] + path).catch(() => null);
       if (r && r.status === 200) loads[site].push(r);
@@ -246,7 +237,7 @@ for (const [label, path, form] of pages) {
       : null;
     stats[site] = { first: first[site], median: percentile(sorted, 50), server: server.length ? percentile(server, 50) : null, bad, size: sizes[site], browser };
   }
-  rows.push({ label, path, form, ...stats });
+  rows.push({ label, path, ...stats });
 }
 
 // "0%" when equal, "+<1%"/"-<1%" when the change rounds to zero
@@ -286,12 +277,8 @@ if (chrome) {
     "| Page | Base downloaded | PR downloaded | Downloaded change | Base LCP | PR LCP | LCP change | Base load | PR load | Load change |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
   ];
-  for (const { label, form, base, head } of rows) {
+  for (const { label, base, head } of rows) {
     const b = base.browser, h = head.browser;
-    if (form) {
-      browserLines.push(`| ${label} | form POST, not loaded | | | | | | | | |`);
-      continue;
-    }
     if (!b || !h) {
       browserLines.push(`| ${label} | ${b ? "" : "failed"} | ${h ? "" : "failed"} | | | | | | | |`);
       continue;

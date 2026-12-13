@@ -1,5 +1,9 @@
 ---
-import AddProfessorModal from "@/components/AddProfessorModal.astro";
+import { actions } from "astro:actions";
+import AddProfessorDialog from "@/components/AddProfessorDialog.astro";
+import NavbarStars from "@/components/NavbarStars.astro";
+// the style sheets' addresses: trimmed and hashed in a build (integrations/trim-css.mjs)
+import css from "virtual:site-css";
 import { queryOne } from "@/lib/db";
 
 interface Props {
@@ -7,16 +11,27 @@ interface Props {
   description?: string;
   /** load Chart.js (v2, as before) */
   charts?: boolean;
+  /**
+   * load the search suggestions up front. Without it, they load when a
+   * search box is focused.
+   */
+  scripts?: boolean;
+  /** "Add Professor/TA" opens a <dialog>, or links to /add_professor (on that page itself) */
+  addProfessor?: "dialog" | "link";
 }
 
 const {
   title,
   description = "PlanetTerp is a website designed to help students at the University of Maryland — College Park make informed decisions.",
   charts = false,
+  scripts = true,
+  addProfessor = "dialog",
 } = Astro.props;
 const { user, colorScheme } = Astro.locals;
 const dark = colorScheme === "dark";
 const adsEnabled = (process.env.ADS_ENABLED ?? import.meta.env.ADS_ENABLED) === "true";
+// Google Analytics, unless the deploy turns it off (test sites: ANALYTICS=false)
+const analyticsEnabled = (process.env.ANALYTICS ?? import.meta.env.ANALYTICS) !== "false";
 
 let unverifiedCount = 0;
 if (user?.isMod) {
@@ -26,8 +41,12 @@ if (user?.isMod) {
   );
   unverifiedCount = row?.n ?? 0;
 }
-const next = encodeURIComponent(Astro.url.pathname);
 const year = new Date().getFullYear();
+// the message from a moderator form posted to this page (src/actions);
+// class names in full, so the build's CSS trim sees them
+const moderated = Astro.getActionResult(actions.moderate);
+const notice = moderated?.error ? { message: `Error: ${moderated.error.message}`, kind: "danger" as const } : moderated?.data;
+const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning: "alert-warning" };
 ---
 
 <!doctype html>
@@ -40,14 +59,11 @@ const year = new Date().getFullYear();
       <script is:inline async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8981508768288124" crossorigin="anonymous"></script>
     )}
 
-    <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="/static/css/jquery-ui-1.12.1.min.css" />
-    <link rel="stylesheet" href="/static/css/jquery-autocomplete.css" />
-    <link rel="stylesheet" href="/static/css/progressbar.css" />
-    <link rel="stylesheet" href="/static/fontawesome-5.15.3/css/all.min.css" />
+    <link rel="stylesheet" href={css.bootstrap} />
+    <link rel="stylesheet" href={css.fontawesome} />
     <!-- must come after other css so we override them when specificity is equal -->
-    <link rel="stylesheet" href="/static/css/stylesheet.css" />
-    {dark && <link rel="stylesheet" href="/static/css/darktheme.css" />}
+    <link rel="stylesheet" href={css.stylesheet} />
+    {dark && <link rel="stylesheet" href={css.darktheme} />}
     {charts && <script is:inline src="/static/js/chart.min.js"></script>}
 
     <slot name="head" />
@@ -56,8 +72,8 @@ const year = new Date().getFullYear();
     <title>{title}</title>
     <meta name="description" content={description} />
 
-    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>
-    <script is:inline>
+    {analyticsEnabled && <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>}
+    {analyticsEnabled && <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() { dataLayer.push(arguments); }
       gtag("js", new Date());
@@ -69,17 +85,29 @@ const year = new Date().getFullYear();
           gtag("event", "click", { event_category: "outbound", event_label: a.href, transport_type: "beacon" });
         }
       });
-    </script>
+    </script>}
   </head>
 
   <body>
+    {notice?.message && (
+      <div id="admin-tool-response" class="fixed-top">
+        <input type="checkbox" class="pt-dismiss" id="dismiss-flash" aria-label="Dismiss" />
+        <div class={`alert ${FLASH_CLASS[notice.kind ?? "success"]} text-center`} role="status">
+          <label class="close mb-0" for="dismiss-flash" aria-hidden="true">&times;</label>
+          {notice.message}
+        </div>
+      </div>
+    )}
     <div id="canvas-wrapper">
       <div id="navbar-wrapper" class="fixed-top">
         <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
           <a class="navbar-brand p-0" href="/" title="Home"><img src="/static/images/logo.png" class="logo" alt="PlanetTerp's logo. The logo is a circle with a blue background and light green blots appearing on it. The word 'TERP' is in dark green in the middle." /></a>
-          <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#site-navbar" aria-controls="site-navbar" aria-expanded="false" aria-label="Toggle navigation">
+          {/* the menu button on narrow screens, without JavaScript: a checkbox
+               (visually hidden, still focusable) with the button as its label */}
+          <input type="checkbox" id="site-navbar-toggle" class="pt-nav-toggle" aria-controls="site-navbar" aria-label="Toggle navigation" />
+          <label class="navbar-toggler mb-0" for="site-navbar-toggle" aria-hidden="true">
             <span class="navbar-toggler-icon"></span>
-          </button>
+          </label>
 
           <div class="collapse navbar-collapse" id="site-navbar">
             <ul class="navbar-nav mr-auto">
@@ -89,7 +117,11 @@ const year = new Date().getFullYear();
               <li class="nav-item" title="API"><a class="nav-link" href="/api">API</a></li>
               <li class="nav-item" title="GitHub"><a class="nav-link" href="https://github.com/planetterp/planetterp" target="_blank">GitHub</a></li>
               <li class="nav-item">
-                <a class="nav-link" href="#" title="Add Professor/TA" data-toggle="modal" data-target="#add-professor-modal" style="color: #9af99a;">Add Professor/TA</a>
+                {addProfessor === "dialog" ? (
+                  <button type="button" class="nav-link pt-link-button" title="Add Professor/TA" style="color: #9af99a;" commandfor="add-professor-modal" command="show-modal">Add Professor/TA</button>
+                ) : (
+                  <a class="nav-link" href="/add_professor" title="Add Professor/TA" style="color: #9af99a;">Add Professor/TA</a>
+                )}
               </li>
             </ul>
 
@@ -104,22 +136,22 @@ const year = new Date().getFullYear();
               )}
               <li class="nav-item mr-3">
                 {user ? (
-                  <div class="dropdown">
-                    <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdown-menu-button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" style="border: none;">{user.username}</button>
+                  <details class="dropdown pt-dropdown">
+                    <summary class="btn btn-secondary dropdown-toggle" id="dropdown-menu-button" style="border: none;">{user.username}</summary>
                     <div class="dropdown-menu" aria-labelledby="dropdown-menu-button" role="menu">
                       <a class="dropdown-item" href="/profile">Your Reviews</a>
-                      <a class="dropdown-item" href="/profile#settings" data-profile-settings>Settings</a>
-                      <a class="dropdown-item" href={`/logout?next=${next}`}>Logout</a>
+                      <a class="dropdown-item" href="/profile#settings">Settings</a>
+                      <a class="dropdown-item" href="/logout">Logout</a>
                     </div>
-                  </div>
+                  </details>
                 ) : (
-                  <a class="nav-link" href={`/login?next=${next}`} title="Login / Register">Login / Register</a>
+                  <a class="nav-link" href="/login" title="Login / Register">Login / Register</a>
                 )}
               </li>
               <li class="nav-item">
                 <form class="form-inline" id="header-search-form" action="/search">
                   <label for="header-search" style="display: none;">Search for a professor or course</label>
-                  <input id="header-search" class="form-control" type="search" name="query" placeholder="Search..." aria-label="Search for a course, professor, or teaching assistant" data-autocomplete="professor,course" data-autocomplete-action="navigate" />
+                  <input id="header-search" class="form-control" type="search" name="query" required placeholder="Search..." aria-label="Search for a course, professor, or teaching assistant" data-autocomplete="professor,course" data-autocomplete-action="navigate" />
                   <button class="btn btn-primary" type="submit">Search</button>
                 </form>
               </li>
@@ -127,10 +159,10 @@ const year = new Date().getFullYear();
           </div>
         </nav>
       </div>
-      {dark && <canvas id="navbar-canvas"></canvas>}
+      {dark && <NavbarStars />}
     </div>
 
-    <AddProfessorModal />
+    {addProfessor === "dialog" && <AddProfessorDialog />}
 
     <br /><br /><br />
 
@@ -140,8 +172,12 @@ const year = new Date().getFullYear();
 
     <footer id="page-footer" class="text-center w-100">
       <div class="footer-color">
-        <span class="set-color-scheme" id="color-scheme-light" data-scheme="light" title="Set color scheme to light."></span>{" "}
-        <span class="set-color-scheme" id="color-scheme-dark" data-scheme="dark" title="Set color scheme to dark."></span>
+        {/* a form, so it works without JavaScript; /set_color_scheme sets the cookie and comes back here */}
+        <form method="post" action="/set_color_scheme" class="d-inline m-0">
+          <input type="hidden" name="next" value={Astro.url.pathname + Astro.url.search} />
+          <button type="submit" name="scheme" value="light" class="set-color-scheme" id="color-scheme-light" title="Set color scheme to light." aria-label="Set color scheme to light."></button>{" "}
+          <button type="submit" name="scheme" value="dark" class="set-color-scheme" id="color-scheme-dark" title="Set color scheme to dark." aria-label="Set color scheme to dark."></button>
+        </form>
       </div>
       <div style="position: relative; top: 15px;" class="copyright-text">
         Copyright &copy; 2017 &mdash; {year} PlanetTerp
@@ -153,53 +189,104 @@ const year = new Date().getFullYear();
 
     {dark && charts && <script is:inline>Chart.defaults.global.defaultFontColor = "white";</script>}
 
+    {scripts ? (
     <script>
-      // Bootstrap 4 + jQuery; registers the data-toggle API on every page
-      import $ from "@/scripts/bootstrap";
       import { attachAll } from "@/scripts/autocomplete";
 
       attachAll();
-      $('[data-toggle="tooltip"]').tooltip();
-
-      // close buttons on alerts that Bootstrap's data-dismiss doesn't handle
-      document.querySelectorAll<HTMLElement>(".alert .close:not([data-dismiss])").forEach((btn) =>
-        btn.addEventListener("click", () => btn.parentElement?.classList.add("d-none")),
-      );
-
-      // trim whitespace (matches autocomplete)
-      const headerForm = document.getElementById("header-search-form") as HTMLFormElement | null;
-      headerForm?.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const q = (document.getElementById("header-search") as HTMLInputElement).value.trim();
-        window.location.href = `/search?${new URLSearchParams({ query: q })}`;
-      });
-
-      document.querySelectorAll<HTMLElement>(".set-color-scheme").forEach((el) =>
-        el.addEventListener("click", async () => {
-          await fetch("/set_color_scheme", { method: "POST", body: new URLSearchParams({ scheme: el.dataset.scheme! }) });
-          location.reload();
-        }),
-      );
-
-      // Settings link should switch tabs even when already on /profile
-      document.querySelector("[data-profile-settings]")?.addEventListener("click", () => {
-        if (location.pathname === "/profile") {
-          location.hash = "settings";
-          location.reload();
-        }
-      });
-
-      // "stars" in the navbar for the dark color scheme
-      const canvas = document.getElementById("navbar-canvas") as HTMLCanvasElement | null;
-      const navbar = document.getElementById("navbar-wrapper");
-      if (canvas && navbar) {
-        canvas.width = navbar.offsetWidth;
-        canvas.height = navbar.offsetHeight;
-        const ctx = canvas.getContext("2d")!;
-        ctx.fillStyle = "rgba(255,255,255,1)";
-        for (let x = 0; x < canvas.width; x++)
-          for (let y = 0; y < canvas.height; y++) if (Math.random() <= 0.003) ctx.fillRect(x, y, 1, 1);
-      }
     </script>
+    ) : (
+    <script>
+      // search suggestions, loaded the first time a search box gets focus
+      const load = (e: FocusEvent) => {
+        if (!(e.target instanceof HTMLInputElement) || e.target.dataset.autocomplete === undefined) return;
+        document.removeEventListener("focusin", load);
+        import("@/scripts/autocomplete").then(({ attachAll }) => attachAll());
+      };
+      document.addEventListener("focusin", load);
+    </script>
+    )}
+
+    <style is:global>
+      /* a link to #something stops below the fixed navbar, not under it */
+      html { scroll-padding-top: 90px; }
+      /* an alert's ×: a hidden, focusable checkbox whose label is the ×; checked hides the alert after it */
+      .pt-dismiss { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+      .pt-dismiss:checked + .alert { display: none !important; }
+      .alert label.close { cursor: pointer; }
+      .pt-dismiss:focus-visible + .alert label.close { outline: 2px solid currentColor; }
+      /* the message after a form post goes away after 10 seconds */
+      #admin-tool-response { z-index: 1060; animation: pt-flash-out 0.3s 10s forwards; }
+      @keyframes pt-flash-out { to { opacity: 0; visibility: hidden; } }
+
+      /* search suggestions (src/scripts/autocomplete.ts): the rules that applied
+         from jQuery UI's and jquery-autocomplete.css, which are no longer loaded.
+         stylesheet.css and darktheme.css add to these. */
+      .ui-autocomplete {
+        position: absolute;
+        z-index: 1000;
+        cursor: default;
+        padding: 0;
+        margin: 2px 0 0;
+        list-style: none;
+        outline: 0;
+        background-color: #fff;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+      }
+      .ui-menu .ui-menu-item {
+        margin: 0;
+        cursor: pointer;
+      }
+      .ui-menu .ui-menu-item-wrapper {
+        position: relative;
+        padding: 3px 1em 3px 0.4em;
+      }
+      .ui-menu .ui-state-active {
+        margin: -1px;
+        background-color: #ddd;
+      }
+
+      /* the navbar's menu checkbox: hidden but focusable; checked opens the menu */
+      .pt-nav-toggle {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        pointer-events: none;
+      }
+      .pt-nav-toggle:checked ~ .navbar-collapse {
+        display: block;
+      }
+      .pt-nav-toggle:focus-visible + .navbar-toggler {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      .navbar-toggler {
+        cursor: pointer;
+      }
+      @media (min-width: 992px) {
+        .pt-nav-toggle {
+          display: none;
+        }
+      }
+      /* the username dropdown: a <details>, open shows the menu */
+      .pt-dropdown > summary {
+        list-style: none;
+      }
+      .pt-dropdown > summary::-webkit-details-marker {
+        display: none;
+      }
+      .pt-dropdown[open] > .dropdown-menu {
+        display: block;
+      }
+      /* the footer's light/dark buttons look like plain dots */
+      .footer-color button {
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+    </style>
   </body>
 </html>

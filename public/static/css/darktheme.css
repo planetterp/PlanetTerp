@@ -1,7 +1,6 @@
 body,
 i.fas.fa-star.professor-rating:after,
-#add-professor-modal .modal-content,
-#tutorial-modal .modal-content {
+#add-professor-modal .modal-content {
 	background-color: #1B1B1B;
 }
 
@@ -10,7 +9,7 @@ i.fas.fa-star.professor-rating:after,
 	background-color: #313131;
 }
 
-*, h1, h3, h4, #add-professor-form .row {
+*, h1, h3, h4 {
 	color: white;
 }
 
@@ -92,11 +91,6 @@ select {
 	border-color: #7B7B7B;
 }
 
-/* second rule is so that we tie in specificity with izi's css and therefore override it*/
-.iziToast.iziToast-theme-dark {
-	background-color: #383838;
-}
-
 img {
 	filter: grayscale(100%);
 	-webkit-filter: grayscale(100%);
@@ -118,35 +112,6 @@ hr {
 	color: white;
 }
 
-.days-of-week label {
-	color: black;
-}
-
-.input-time-wrapper .fa-clock {
-	color: black;
-}
-
-.bootstrap-datetimepicker-widget {
-	background-color: grey;
-}
-
-.bootstrap-datetimepicker-widget :not(.btn-primary) {
-	color: unset;
-}
-
-.bootstrap-datetimepicker-widget .fa-arrow-up,
-.bootstrap-datetimepicker-widget .fa-arrow-down {
-	color: black;
-}
-
-.bootstrap-datetimepicker-widget table td.day:hover,
-.bootstrap-datetimepicker-widget table td.hour:hover,
-.bootstrap-datetimepicker-widget table td.minute:hover,
-.bootstrap-datetimepicker-widget table td.second:hover,
-.bootstrap-datetimepicker-widget table td span:hover {
-	background-color: lightblue;
-}
-
 /* bootstrap's lg breakpoint */
 @media(max-width: 992px) {
 	#site-navbar {
@@ -161,4 +126,9 @@ hr {
 		padding-bottom: 0.5rem;
 		margin-top: 0.5rem;
 	}
+}
+
+/* the grade graphs' text */
+.pt-grade-bars {
+	color: white;
 }

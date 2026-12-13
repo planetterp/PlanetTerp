@@ -1,0 +1,44 @@
+---
+// The dialog to merge one professor into another, for moderators. Opened by a
+// button with commandfor={mergeDialogId(subject, target)} command="show-modal".
+// It posts to the moderate action (src/actions) on this page, which shows it
+// again, open, if there are errors.
+import { actions } from "astro:actions";
+import Dialog from "@/components/Dialog.astro";
+import Tooltip from "@/components/Tooltip.astro";
+import { mergeDialogId } from "@/lib/admin";
+
+type Professor = { id: number; name: string };
+interface Props {
+  subject: Professor;
+  /** fixed, e.g. from the possible duplicates; else typed, by name or slug */
+  target?: Professor;
+  /** the page's tab to come back to, e.g. "#professors" */
+  hash?: string;
+}
+const { subject, target, hash = "" } = Astro.props;
+const id = mergeDialogId(subject, target);
+const result = Astro.getActionResult(actions.moderate)?.data;
+const shown = result?.dialog === id ? result : null;
+const errors = shown?.errors ?? {};
+const error = errors.merge_target ?? errors.merge_subject;
+---
+<Dialog id={id} title="Search for a professor/TA to merge with" bodyForm={`${id}-form`} action={`${actions.moderate}${hash}`} open={!!shown}>
+  <input type="hidden" name="action_type" value="professor_merge" />
+  <input type="hidden" name="subject_id" value={subject.id} />
+  {error && <div class="text-danger text-center mb-2">{error}</div>}
+  <div class="input-group justify-content-center mb-1">
+    <Tooltip as="button" class="btn btn-outline-secondary" placement="left" text="All data for the instructor on the left will be merged into the instructor on the right. The instructor on the left will be deleted after the merge."><i class="fas fa-question-circle"></i></Tooltip>
+    <input class={`form-control${errors.merge_subject ? " is-invalid" : ""}`} value={subject.name} disabled aria-label="Merge subject" />
+    <span class="input-group-text"><i class="fas fa-arrow-right"></i></span>
+    {target ? (
+      <>
+        <input class="form-control" value={target.name} disabled aria-label="Merge target" />
+        <input type="hidden" name="target_id" value={target.id} />
+      </>
+    ) : (
+      <input class={`form-control${errors.merge_target ? " is-invalid" : ""}`} name="merge_target" placeholder="Merge Target (name or slug)" type="search" required data-autocomplete="professor" value={shown?.values?.merge_target} aria-label="Merge target" />
+    )}
+  </div>
+  <button type="submit" class="btn btn-primary mt-3 w-100">Merge</button>
+</Dialog>

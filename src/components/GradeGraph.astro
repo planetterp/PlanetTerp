@@ -1,56 +1,86 @@
 ---
-// Requires <Layout charts>.
+// The grade graph with its average GPA and "Include P/F semesters" box, and on
+// professor pages a list of the professor's courses. Every graph (each course,
+// without and with the P/F semesters) is in the page, and CSS shows the one
+// the box and the list ask for, so it needs no JavaScript.
+import GradeBars from "@/components/GradeBars.astro";
+import Tooltip from "@/components/Tooltip.astro";
+import type { GradeData, GraphData } from "@/lib/grades";
+
 interface Props {
   title: string;
-  gradeData: unknown;
-  /** professor pages: course names for the per-course dropdown */
+  /** one graph, or a professor's: "All courses" and then each course */
+  gradeData: GraphData | Record<string, GraphData>;
+  /** professor pages: course names for the per-course list */
   lookupByCourses?: string[];
   /** use a square graph on narrow screens */
   mobileSquare?: boolean;
 }
-const { title, gradeData, lookupByCourses, mobileSquare = false } = Astro.props;
----
+const { title, gradeData, lookupByCourses = [], mobileSquare = false } = Astro.props;
 
-<grade-graph class="container d-block" data-title={title} data-mobile-square={mobileSquare ? "" : undefined}>
+const byCourse = "All courses" in gradeData;
+const courses = byCourse ? ["All courses", ...lookupByCourses] : [""];
+const graphs = courses.map((c) => (byCourse ? (gradeData as Record<string, GraphData>)[c] : (gradeData as GraphData)));
+const id = `grade-graph-${Math.random().toString(36).slice(2, 10)}`;
+const gpa = (d: GradeData) => `Average GPA of ${(d.average_gpa ?? 0).toFixed(2)} between ${(d.num_students ?? 0).toLocaleString("en-US")} students*`;
+
+// Show the chosen course's graph and hide the others: the rule for course i
+// hides the rest while the list's i-th option is chosen. Without :has, the
+// first (All courses) shows.
+const courseCss = byCourse
+  ? courses.map((_, i) => `#${id}:has(.pt-course-select option:nth-child(${i + 1}):checked) .pt-course:not(.pt-course-${i}) { display: none; }`).join("\n") +
+    `\n@supports not selector(:has(a)) { #${id} .pt-course:not(.pt-course-0) { display: none; } }`
+  : "";
+---
+<div class="pt-grade-graph container" id={id}>
+  {courseCss && <style is:inline set:html={courseCss} />}
   <div class="row text-center">
     <div class="col">
-      <strong id="average-gpa-text" data-gpa></strong>
+      {graphs.map((g, i) => (
+        <span class={`pt-course pt-course-${i}`}>
+          <strong class="pt-when-no-pf">{gpa(g.no_pf)}</strong>
+          <strong class="pt-when-pf">{gpa(g.pf)}</strong>
+        </span>
+      ))}
     </div>
   </div>
   <div class="row">
     <div class="col">
       <div class="custom-control custom-checkbox">
-        <input class="custom-control-input" type="checkbox" id="includePFSemesters" data-pf />
-        <label class="custom-control-label no-select" for="includePFSemesters">Include P/F semesters</label>{" "}
-        <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="During the Spring 2020 and Spring 2021 semesters, students could choose to take some of their courses pass-fail mid-semester which skews grade data aggregated across multiple semesters."></i>
+        <input class="custom-control-input pt-pf-box" type="checkbox" id={`${id}-pf`} />
+        <label class="custom-control-label no-select" for={`${id}-pf`}>Include P/F semesters</label>{" "}
+        <Tooltip text="During the Spring 2020 and Spring 2021 semesters, students could choose to take some of their courses pass-fail mid-semester which skews grade data aggregated across multiple semesters."><i class="fas fa-info-circle"></i></Tooltip>
       </div>
     </div>
-    {lookupByCourses && lookupByCourses.length > 0 && (
+    {byCourse && lookupByCourses.length > 0 && (
       <div class="col">
-        <select id="grades-by-course" class="custom-select custom-select-sm w-auto" data-course>
-          <option value="All courses" selected>All courses</option>
-          {lookupByCourses.map((c) => <option value={c}>{c}</option>)}
+        <select class="custom-select custom-select-sm w-auto pt-course-select" aria-label="Course">
+          {courses.map((c) => <option value={c}>{c}</option>)}
         </select>
       </div>
     )}
   </div>
   <div class="row">
-    <div class="col"><canvas id="grades" width="500" height="400"></canvas></div>
+    <div class="col">
+      {graphs.map((g, i) => (
+        <div class={`pt-course pt-course-${i}`}>
+          <div class="pt-when-no-pf"><GradeBars title={title} data={g.no_pf} mobileSquare={mobileSquare} /></div>
+          <div class="pt-when-pf"><GradeBars title={title} data={g.pf} mobileSquare={mobileSquare} /></div>
+        </div>
+      ))}
+    </div>
   </div>
   <div class="row">
     <div class="col gpa-disclaimer">
       * "W"s are considered to be 0.0 quality points. "Other" grades are not factored into GPA calculation. Grade data not guaranteed to be correct.
     </div>
   </div>
-  <script type="application/json" set:html={JSON.stringify(gradeData).replace(/</g, "\\u003c")} />
-</grade-graph>
+</div>
 
-<script>
-  import { initGradeGraph } from "@/scripts/grade-graph";
-  class GradeGraphElement extends HTMLElement {
-    connectedCallback() {
-      initGradeGraph(this);
-    }
-  }
-  customElements.define("grade-graph", GradeGraphElement);
-</script>
+<style is:global>
+  /* the P/F box picks the graphs with or without the P/F semesters; without
+     :has, the ones without show */
+  .pt-grade-graph .pt-when-pf,
+  .pt-grade-graph:has(.pt-pf-box:checked) .pt-when-no-pf { display: none; }
+  .pt-grade-graph:has(.pt-pf-box:checked) .pt-when-pf { display: revert; }
+</style>
