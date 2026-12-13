@@ -1,13 +1,12 @@
 ---
+// The search form is a GET of its checked boxes (?FSAW=on&DSHS=on); the
+// matching courses go into the table, which the server sorts and pages.
 import Layout from "@/layouts/Layout.astro";
-import { genedCourses } from "@/lib/tools";
+import DataTable from "@/components/DataTable.astro";
+import { GENEDS, genedCourses } from "@/lib/tools";
 
-// the search form posts its checked boxes here (e.g. FSAW=on&DSHS=on) and gets
-// the matching courses back as JSON
-if (Astro.request.method === "POST") {
-  const form = await Astro.request.formData();
-  return Response.json({ data: await genedCourses([...form.keys()]) });
-}
+const picked = new Set([...Astro.url.searchParams.keys()].filter((k) => (GENEDS as readonly string[]).includes(k)));
+const results = picked.size ? await genedCourses([...picked]) : null;
 
 const site = Astro.url.origin;
 const description = "Search courses at UMD by general education requirements.";
@@ -19,13 +18,8 @@ const description = "Search courses at UMD by general education requirements.";
     <meta property="og:image" content={`${site}/static/images/tools/geneds.png`} />
     <meta property="og:image:alt" content='A screenshot of a page titled "Search Courses By Geneds". The page contains checkboxes of a list of general education requirements at the University of Maryland, such as DSHS (History and Social Sciences). Toward the bottom of the page a table can be seen listing courses, course titles, number of credits, average GPAs, and general education requirements fulfilled. For example, the title of ANTH265 is Anthropology of Global Health, it is 3 credits, and it has an average GPA of 3.62.' />
     <meta property="og:url" content={`${site}/tools/geneds`} />
-    <link rel="stylesheet" type="text/css" href="/static/css/datatables.min.css" />
     <style is:inline>
       #table-container { width: 90%; margin: 0 auto; }
-      @media (min-width: 768px) {
-        .dataTables_filter { float: left !important; }
-        .dataTables_length { float: right !important; }
-      }
       #header-name    { width: 10%; }
       #header-title   { width: 50%; }
       #header-credits { width: 10%; }
@@ -44,30 +38,30 @@ const description = "Search courses at UMD by general education requirements.";
 
   <h2 class="text-center">Categories</h2>
 
-  <form id="gened-search-form">
+  <form id="gened-search-form" action="/tools/geneds">
     <div class="row" style="margin-left: 10px; margin-right: 10px;">
       <div class="col-md-3">
         <div class="card">
           <div class="card-header card-header-gened"><h4>Fundamental Studies</h4></div>
           <div class="card-body">
             <div class="form-check">
-              <input class="form-check-input" name="FSAW" type="checkbox" id="FSAW">
+              <input class="form-check-input" name="FSAW" type="checkbox" id="FSAW" checked={picked.has("FSAW")}>
               <label class="form-check-label" for="FSAW">FSAW <small>(Academic Writing)</small></label>
               </div>
             <div class="form-check">
-              <input class="form-check-input" name="FSAR" type="checkbox" id="FSAR">
+              <input class="form-check-input" name="FSAR" type="checkbox" id="FSAR" checked={picked.has("FSAR")}>
               <label class="form-check-label" for="FSAR">FSAR <small>(Analytic Reasoning)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="FSMA" type="checkbox" id="FSMA">
+              <input class="form-check-input" name="FSMA" type="checkbox" id="FSMA" checked={picked.has("FSMA")}>
               <label class="form-check-label" for="FSMA">FSMA <small>(Math)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="FSOC" type="checkbox" id="FSOC">
+              <input class="form-check-input" name="FSOC" type="checkbox" id="FSOC" checked={picked.has("FSOC")}>
               <label class="form-check-label" for="FSOC">FSOC <small>(Oral Communications)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="FSPW" type="checkbox" id="FSPW">
+              <input class="form-check-input" name="FSPW" type="checkbox" id="FSPW" checked={picked.has("FSPW")}>
               <label class="form-check-label" for="FSPW">FSPW <small>(Professional Writing)</small></label>
             </div>
           </div>
@@ -78,23 +72,23 @@ const description = "Search courses at UMD by general education requirements.";
           <div class="card-header card-header-gened"><h4>Distributive Studies</h4></div>
           <div class="card-body">
             <div class="form-check">
-              <input class="form-check-input" name="DSHS" type="checkbox" id="DSHS">
+              <input class="form-check-input" name="DSHS" type="checkbox" id="DSHS" checked={picked.has("DSHS")}>
               <label class="form-check-label" for="DSHS">DSHS <small>(History and Social Sciences)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="DSHU" type="checkbox" id="DSHU">
+              <input class="form-check-input" name="DSHU" type="checkbox" id="DSHU" checked={picked.has("DSHU")}>
               <label class="form-check-label" for="DSHU">DSHU <small>(Humanities)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="DSNS" type="checkbox" id="DSNS">
+              <input class="form-check-input" name="DSNS" type="checkbox" id="DSNS" checked={picked.has("DSNS")}>
               <label class="form-check-label" for="DSNS">DSNS <small>(Natural Sciences)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="DSNL" type="checkbox" id="DSNL">
+              <input class="form-check-input" name="DSNL" type="checkbox" id="DSNL" checked={picked.has("DSNL")}>
               <label class="form-check-label" for="DSNL">DSNL <small>(Natural Science Lab)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="DSSP" type="checkbox" id="DSSP">
+              <input class="form-check-input" name="DSSP" type="checkbox" id="DSSP" checked={picked.has("DSSP")}>
               <label class="form-check-label" for="DSSP">DSSP <small>(Scholarship in Practice)</small></label>
             </div>
           </div>
@@ -105,11 +99,11 @@ const description = "Search courses at UMD by general education requirements.";
           <div class="card-header card-header-gened"><h4>Diversity</h4></div>
           <div class="card-body">
             <div class="form-check">
-              <input class="form-check-input" name="DVCC" type="checkbox" id="DVCC">
+              <input class="form-check-input" name="DVCC" type="checkbox" id="DVCC" checked={picked.has("DVCC")}>
               <label class="form-check-label" for="DVCC">DVCC <small>(Cultural Competency)</small></label>
             </div>
             <div class="form-check">
-              <input class="form-check-input" name="DVUP" type="checkbox" id="DVUP">
+              <input class="form-check-input" name="DVUP" type="checkbox" id="DVUP" checked={picked.has("DVUP")}>
               <label class="form-check-label" for="DVUP">DVUP <small>(Understanding Plural Societies)</small></label>
             </div>
           </div>
@@ -120,7 +114,7 @@ const description = "Search courses at UMD by general education requirements.";
           <div class="card-header card-header-gened"><h4>Signature Courses</h4></div>
           <div class="card-body">
             <div class="form-check">
-              <input class="form-check-input" name="SCIS" type="checkbox" id="SCIS">
+              <input class="form-check-input" name="SCIS" type="checkbox" id="SCIS" checked={picked.has("SCIS")}>
               <label class="form-check-label" for="SCIS">SCIS <small>(I-Series)</small></label>
             </div>
           </div>
@@ -138,17 +132,21 @@ const description = "Search courses at UMD by general education requirements.";
   <br />
 
   <div id="table-container">
-    <table id="geneds-table" class="table table-bordered">
-      <thead>
-        <tr>
-          <th id="header-name">Course</th>
-          <th id="header-title">Title</th>
-          <th id="header-credits"># Credits</th>
-          <th id="header-gpa">Average GPA</th>
-          <th id="header-geneds">Geneds</th>
-        </tr>
-      </thead>
-    </table>
+    {results && (
+      <DataTable
+        name="geneds"
+        columns={[
+          { key: "course", label: "Course", id: "header-name" },
+          { key: "title", label: "Title", id: "header-title" },
+          { key: "credits", label: "# Credits", id: "header-credits", numeric: true },
+          { key: "gpa", label: "Average GPA", id: "header-gpa", numeric: true },
+          { key: "geneds", label: "Geneds", id: "header-geneds" },
+        ]}
+        rows={results}
+        lengthMenu={[10, 20, 50, -1]}
+        emptyText="No available course matches those geneds"
+      />
+    )}
   </div>
 
   <br />
@@ -162,20 +160,3 @@ const description = "Search courses at UMD by general education requirements.";
     <p class="pb-3">Data is not guaranteed to be correct. The source of the grade and course data can be found <a href="/about#credits">here</a>.</p>
   </div>
 </Layout>
-
-<script>
-  import { DataTable } from "@/scripts/data-table";
-
-  const form = document.getElementById("gened-search-form") as HTMLFormElement;
-  let table: DataTable | undefined;
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    table ??= new DataTable(document.getElementById("geneds-table") as HTMLTableElement, {
-      lengthMenu: [10, 20, 50, -1],
-      emptyText: "No available course matches those geneds",
-    });
-    const res = await fetch("/tools/geneds", { method: "POST", body: new FormData(form) });
-    table.setData(((await res.json()) as { data: (string | number | null)[][] }).data);
-  });
-</script>

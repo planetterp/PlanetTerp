@@ -36,6 +36,23 @@ const ORDER_SQL: Record<ReviewOrder, string> = {
   rating_asc: "r.rating ASC, r.created_at DESC",
 };
 
+/** The "Rating" button's order: as loaded (newest first), highest first, lowest first. */
+export type ReviewSort = "normal" | "desc" | "asc";
+
+/**
+ * The sort and filter of a reviews table, from the address: ?sort=desc and
+ * ?course=CMSC131 (a professor's page) or ?professor=<id> (a course's).
+ * ReviewsControls.astro sets them; ReviewsTable.astro applies them.
+ */
+export type ReviewView = { sort: ReviewSort; filterBy: "course" | "professor"; filter: string };
+export function reviewView(params: URLSearchParams, filterBy: ReviewView["filterBy"]): ReviewView {
+  const sort = params.get("sort");
+  return { sort: sort === "desc" || sort === "asc" ? sort : "normal", filterBy, filter: params.get(filterBy) ?? "" };
+}
+/** What the filter compares with a review. */
+export const reviewFilterValue = (r: Pick<ReviewRow, "course_name" | "professor_id">, filterBy: ReviewView["filterBy"]) =>
+  filterBy === "course" ? (r.course_name ?? "") : String(r.professor_id);
+
 export async function getReviews(opts: {
   userId?: number;
   professorId?: number;

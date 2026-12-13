@@ -1,0 +1,81 @@
+---
+// A native <dialog> that looks like a Bootstrap 4 modal. Opened by any button
+// with commandfor={id} command="show-modal", by a script with showModal(), or
+// already open when the page arrives (`open`, e.g. to show a form's errors).
+// The browser makes it modal: the page behind is inert, focus moves in and
+// back, Esc closes it, and closedby="any" closes it on a click outside.
+interface Props {
+  id: string;
+  /** the title; or use the "title" slot for markup */
+  title?: string;
+  /** Bootstrap's widths: 500px, "lg" 800px, "xl" 1140px */
+  size?: "default" | "lg" | "xl";
+  titleTag?: "h4" | "h5";
+  /** extra classes for the title, and for the body */
+  titleClass?: string;
+  bodyClass?: string;
+  /** the body as a <form>, with this id */
+  bodyForm?: string;
+  /** the <form>'s action, when the body is one */
+  action?: string;
+  /** open when the page loads. Only a script can open it modally, so the
+   * page behind stays usable; a shadow stands in for the backdrop */
+  open?: boolean;
+}
+const { id, title, size = "lg", titleTag: TitleTag = "h5", titleClass = "", bodyClass = "", bodyForm, action, open = false } = Astro.props;
+const labelId = `${id}-label`;
+---
+<dialog id={id} class={`pt-dialog pt-dialog-${size}`} closedby="any" aria-labelledby={labelId} open={open}>
+  <div class="modal-content">
+    <div class="modal-header">
+      <TitleTag class={`modal-title ${titleClass}`.trim()} id={labelId}>{title}<slot name="title" /></TitleTag>
+      <button type="button" class="close" aria-label="Close" commandfor={id} command="close">
+        <span aria-hidden="true" style="float: left">&times;</span>
+      </button>
+    </div>
+    {bodyForm ? (
+      <form class={`modal-body ${bodyClass}`.trim()} id={bodyForm} method="post" action={action}><slot /></form>
+    ) : (
+      <div class={`modal-body ${bodyClass}`.trim()}><slot /></div>
+    )}
+  </div>
+</dialog>
+
+<style is:global>
+  /* laid out like Bootstrap's .modal-dialog: top-aligned, sliding down as it fades in */
+  dialog.pt-dialog {
+    border: none;
+    padding: 0;
+    margin: 0.5rem auto;
+    width: 100%;
+    max-width: calc(100% - 1rem);
+    max-height: none;
+    background: transparent;
+    overflow: visible;
+  }
+  @media (min-width: 576px) {
+    dialog.pt-dialog { margin: 1.75rem auto; max-width: min(500px, calc(100% - 3.5rem)); }
+    /* stylesheet.css's 1140px for the Add Professor/TA modal, from 576px up */
+    dialog.pt-dialog-xl { max-width: min(1140px, calc(100% - 3.5rem)); }
+  }
+  @media (min-width: 992px) {
+    dialog.pt-dialog-lg { max-width: 800px; }
+  }
+  dialog.pt-dialog[open] { animation: pt-dialog-in 0.3s ease-out; }
+  dialog.pt-dialog::backdrop { background: rgba(0, 0, 0, 0.5); animation: pt-backdrop-in 0.15s linear; }
+  /* open from the start (not modal): over the page, the backdrop as a shadow */
+  dialog.pt-dialog[open]:not(:modal) {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1050;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+  }
+  dialog.pt-dialog .modal-content { max-height: calc(100vh - 3.5rem); overflow-y: auto; }
+  @keyframes pt-dialog-in { from { transform: translateY(-50px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pt-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.pt-dialog[open], dialog.pt-dialog::backdrop { animation: none; }
+  }
+  /* buttons that open a dialog but look like a link or an icon */
+  .pt-link-button { background: none; border: 0; font: inherit; line-height: inherit; cursor: pointer; }
+</style>

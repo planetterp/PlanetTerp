@@ -1,6 +1,7 @@
 ---
-import type { ReviewRow } from "@/lib/reviews";
-import { formatDate, gradeArticle, isCovidReview } from "@/lib/reviews";
+import { actions } from "astro:actions";
+import type { ReviewRow, ReviewView } from "@/lib/reviews";
+import { formatDate, gradeArticle, isCovidReview, reviewFilterValue } from "@/lib/reviews";
 import Stars from "./Stars.astro";
 
 type Column = "information" | "review" | "status" | "action";
@@ -10,8 +11,26 @@ interface Props {
   emptyText: string;
   /** which action buttons: verified reviews get "Unverify", pending ones get Verify/Reject/Help */
   actionType?: "verified" | "unverified";
+  /** the page's tab to come back to after an action button, e.g. "#reviews" */
+  hash?: string;
+  /**
+   * the sort and filter from ReviewsControls.astro. Every review is in the
+   * page, the filtered-out ones hidden, so its script can change both
+   * without loading the page again.
+   */
+  view?: ReviewView;
 }
-const { reviews, columns, emptyText, actionType = "verified" } = Astro.props;
+const { columns, emptyText, actionType = "verified", hash = "", view } = Astro.props;
+// data-index is the order they came in (newest first), to go back to
+const indexed = Astro.props.reviews.map((r, index) => ({ ...r, index }));
+// stable sort: equal ratings keep their order
+const reviews = view?.sort === "desc" ? indexed.toSorted((a, b) => b.rating - a.rating)
+  : view?.sort === "asc" ? indexed.toSorted((a, b) => a.rating - b.rating)
+  : indexed;
+const hidden = (r: ReviewRow) => !!view?.filter && reviewFilterValue(r, view.filterBy) !== view.filter;
+// table-striped counts hidden rows, so a filtered table stripes its visible rows itself
+let visible = 0;
+const shade = (r: ReviewRow) => !!view?.filter && !hidden(r) && visible++ % 2 === 0;
 const isMod = !!Astro.locals.user?.isMod;
 const has = (c: Column) => columns.includes(c);
 const STATUS = {
@@ -19,9 +38,10 @@ const STATUS = {
   rejected: { text: "Rejected", color: "red" },
   verified: { text: "Accepted", color: "green" },
 } as const;
+import Tooltip from "@/components/Tooltip.astro";
 ---
 <div class="table-container">
-<table class="table table-striped reviews-table">
+<table class:list={["table reviews-table", { "table-striped": !view?.filter }]}>
   <thead>
     <tr>
       {has("information") && <th class="information">Information</th>}
@@ -35,7 +55,8 @@ const STATUS = {
       <tr><td colspan={columns.length}><h4 class="text-center" set:html={emptyText} /></td></tr>
     )}
     {reviews.map((r, i) => (
-      <tr id={`review-${r.id}`} class={`${r.course_name ?? "no-course"} ${i % 2 === 0 ? "even" : "odd"}`} data-course={r.course_name ?? ""} data-professor-id={r.professor_id} data-rating={r.rating}>
+      <tr id={`review-${r.id}`} class:list={[r.course_name ?? "no-course", i % 2 === 0 ? "even" : "odd", { "is-odd": shade(r) }]} hidden={hidden(r)}
+        data-index={r.index} data-rating={r.rating} data-filter={view && reviewFilterValue(r, view.filterBy)}>
         {has("information") && (
           <td class="information" style="white-space: nowrap; width: 11%;">
             <span>{r.professor_slug ? <a href={`/professor/${r.professor_slug}`}><strong>{r.professor_name}</strong></a> : <strong>{r.professor_name}</strong>}</span><br />
@@ -45,9 +66,9 @@ const STATUS = {
             <span style="white-space: normal; word-break: break-all;">
               {isMod && r.user_id ? (
                 <>
-                  <span class="noselect" data-toggle="tooltip" data-placement="right" title={r.anonymous ? "This reviewer posted anonymously" : "This reviewer posted publicly"}>
+                  <Tooltip class="noselect" text={r.anonymous ? "This reviewer posted anonymously" : "This reviewer posted publicly"}>
                     <i class={r.anonymous ? "fa fa-eye-slash" : "fa fa-eye"}></i>
-                  </span>{" "}
+                  </Tooltip>{" "}
                   <a href={`/users/${r.user_id}`}>{r.username}</a>
                 </>
               ) : (
@@ -56,8 +77,8 @@ const STATUS = {
             </span>
             <br />
             {formatDate(r.created_at)}
-            {!!r.from_ourumd && <> <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="This review was automatically imported from OurUMD. It was not manually verified and may not follow our review standards."></i></>}
-            {isCovidReview(r.created_at) && <> <i class="fas fa-head-side-mask" data-toggle="tooltip" data-placement="right" title="This review was submitted while most classes were online during the COVID-19 pandemic. It may not be indicative of a regular semester."></i></>}
+            {!!r.from_ourumd && <> <Tooltip text="This review was automatically imported from OurUMD. It was not manually verified and may not follow our review standards."><i class="fas fa-info-circle"></i></Tooltip></>}
+            {isCovidReview(r.created_at) && <> <Tooltip text="This review was submitted while most classes were online during the COVID-19 pandemic. It may not be indicative of a regular semester."><i class="fas fa-head-side-mask"></i></Tooltip></>}
             {isMod && <><br /><span>ID: {r.id}</span></>}
           </td>
         )}
@@ -65,24 +86,27 @@ const STATUS = {
         {has("status") && (
           <td class="status">
             <p style={`color: ${STATUS[r.status].color};${r.status === "rejected" ? " display: inline;" : ""}`}>{STATUS[r.status].text}</p>
-            {r.status === "rejected" && <i class="fas fa-info-circle" data-toggle="tooltip" data-placement="right" title="Check the about page to see our standards for accepting reviews."></i>}
+            {r.status === "rejected" && <Tooltip text="Check the about page to see our standards for accepting reviews."><i class="fas fa-info-circle"></i></Tooltip>}
           </td>
         )}
         {has("action") && (
           <td class="action">
+            <form method="post" action={`${actions.moderate}${hash}`} class="m-0">
+            <input type="hidden" name="id_" value={r.id} />
             {actionType === "verified" ? (
-              <button id={`unverify-${r.id}`} class="btn btn-lg btn-danger" data-review-action="pending" data-review-id={r.id}>Unverify</button>
+              <button id={`unverify-${r.id}`} class="btn btn-lg btn-danger" name="action_type" value="review_pending">Unverify</button>
             ) : (
               <div class={`unverified_review_${r.professor_id} container`} style="white-space: nowrap;">
                 <div class="row"><div class="col">
-                  <button class="btn btn-success w-100" data-review-action="verified" data-review-id={r.id} style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
+                  <button class="btn btn-success w-100" name="action_type" value="review_verified" style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
                 </div></div>
                 <div class="row"><div class="col btn-group">
-                  <button class="btn btn-danger" data-review-action="rejected" data-review-id={r.id} style="border-top-left-radius: 0;">Reject</button>
-                  <button class="btn btn-warning" data-review-action="review_help" data-review-id={r.id} style="border-top-right-radius: 0;">Help</button>
+                  <button class="btn btn-danger" name="action_type" value="review_rejected" style="border-top-left-radius: 0;">Reject</button>
+                  <button class="btn btn-warning" name="action_type" value="review_help" style="border-top-right-radius: 0;">Help</button>
                 </div></div>
               </div>
             )}
+            </form>
           </td>
         )}
       </tr>

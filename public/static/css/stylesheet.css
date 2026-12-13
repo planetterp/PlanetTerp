@@ -3,63 +3,20 @@
 	position: relative;
 }
 
-div.dropdown #dropdown-menu-button {
+.dropdown #dropdown-menu-button {
 	background-color: transparent;
 }
 
-div.dropdown #dropdown-menu-button:hover {
+.dropdown #dropdown-menu-button:hover {
 	color: #fff;
     background-color:#0069d9;
 	border-color: #0062cc;
 	cursor: pointer;
 }
 
-#add-professor-form {
-	text-align: center;
-	margin: 0 auto;
-}
-
-#add-professor-modal div.modal-dialog {
-	max-width: 1140px;
-}
-
-#rate-professor-form {
-	text-align: center;
-	margin: -0.1rem 1rem;
-	display: none;
-}
-
-#form-success {
-	cursor: default;
-	display: none;
-	position: absolute;
-	top: 0;
-	left: 0;
-	z-index: 1;
-	width: 100%;
-}
-
-#new-post-form {
-	text-align: center;
-	width: 40%;
-	margin: 0 auto;
-}
-
 .logo {
 	width: 60px;
 	height: 60px;
-}
-
-.original-post {
-	width: 80%;
-	border: 1px solid black;
-	margin-left: 30px;
-	display: inline-block;
-}
-
-.success-alert, .error-alert, .warning-alert {
-	margin: 0 auto;
-	width: 50%;
 }
 
 .info-alert {
@@ -104,16 +61,6 @@ i.fas.fa-star.professor-rating:after {
 	table-layout: auto;
 }
 
-/* For review tables, every column except the review content can be reasonably approximated by a fixed width,
-   so give most columns a fixed width and leave the table's auto-sizing to give the rest of the width to the
-   review column. */
-
-.review-table-information { width: 150px; }
-.review-table-professor   { width: 150px; }
-.review-table-verify      { width: 250px; }
-.review-table-status      { width: 150px; }
-
-/** End review table column width styling **/
 
 .info-page {
 	margin-top: 20px;
@@ -141,13 +88,6 @@ i.fas.fa-star.professor-rating:after {
 .member-pic > img {
 	max-width: 100%;
 	max-height: 100%;
-}
-
-.member-desc {
-	text-align: left;
-	font-size: 0.9rem;
-	margin-bottom: 0.3rem;
-	margin-right: 1rem;
 }
 
 .member-name {
@@ -236,29 +176,6 @@ body {
 	text-align: center;
 }
 
-.navbar-new {
-	transform: rotate(340deg);
-	-webkit-transform: rotate(340deg);
-	-ms-transform: rotate(340deg);
-	-moz-transform: rotate(340deg);
-	-o-transform: rotate(340deg);
-
-	position: absolute;
-	/* For schedule */
-	/*margin-left: 50px;*/
-	/*margin-top: -20px;*/
-	/*color: #FF9D00;*/
-
-	/* For team */
-	/*margin-left: 85px;*/
-	/*margin-top: -20px;*/
-	/*color: #00ce2d;*/
-
-	margin-left: 95px;
-	margin-top: -20px;
-	color: #00d82f;
-}
-
 #information-container .row {
 	width: 100%;
 	margin: 0 auto;
@@ -276,28 +193,6 @@ body {
 	max-width: 45%;
 }
 
-#course-reviews-button {
-	left: 0;
-	margin-top: 10px;
-	margin-left: 10px;
-	position: absolute;
-	z-index: 1;
-}
-
-#testudo-button {
-	right: 0;
-	margin-top: 10px;
-	margin-right: 10px;
-	position: absolute;
-	z-index: 1;
-}
-
-.textbook-button {
-	width: 500px;
-	height: 100px;
-	font-size: 50px;
-}
-
 .tools-article {
 	margin-left: 5%;
 	margin-right: 5%;
@@ -311,11 +206,6 @@ body {
 	margin-bottom: 0.3rem;
 }
 
-.textbook-buttons {
-	display: flex;
-	justify-content: center;
-}
-
 #review-form-container {
 	border-style: solid;
 	border-width: medium;
@@ -327,22 +217,29 @@ body {
 	padding-bottom: 1rem;
 }
 
-@keyframes opening {
-	from {border-bottom-left-radius: 0.3rem; border-bottom-right-radius: 0.3rem;}
-	to {border-bottom-left-radius: 0; border-bottom-right-radius: 0;}
-}
-
-@keyframes closing {
-	from {border-bottom-left-radius: 0; border-bottom-right-radius: 0;}
-	to {border-bottom-left-radius: 0.3rem; border-bottom-right-radius: 0.3rem;}
-}
-
+/* the button that opens the review form: a <details>'s summary */
 #review-btn {
 	padding: .2rem .6rem;
 	border-radius: 0.3rem;
 	font-size: 27px;
 	margin-left: 0;
 	margin-right: 0;
+	display: inline-block;
+	list-style: none;
+	transition: border-radius 0.5s linear;
+}
+
+#review-btn::-webkit-details-marker {
+	display: none;
+}
+
+details[open] > #review-btn {
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+details[open] > #review-form-container {
+	display: grid;
 }
 
 /* https://stackoverflow.com/a/4407335/12164878 */
@@ -355,12 +252,6 @@ body {
 			  user-select: none; /* Non-prefixed version, currently
 									supported by Chrome, Edge, Opera and Firefox */
   }
-
-.close-btn {
-	cursor: pointer;
-	width: 3rem;
-	height: 1rem;
-}
 
 .anonymous-checkbox {
 	width: fit-content;
@@ -397,16 +288,6 @@ body {
 	border-top-right-radius: 0;
 }
 
-.merge-subject {
-	border-bottom-right-radius: 0;
-	border-top-right-radius: 0;
-}
-
-.merge-target {
-	border-bottom-left-radius: 0;
-	border-top-left-radius: 0;
-}
-
 .asteriskField {
 	display: none;
 }
@@ -425,7 +306,7 @@ body {
 	flex: none;
 }
 
-div#toggle-btn button {
+div#toggle-btn .btn {
 	border-bottom-left-radius: 0;
 	border-top-left-radius: 0;
 	border-bottom-right-radius: 0;
@@ -433,7 +314,7 @@ div#toggle-btn button {
 
 /** Profile dropdown button padding **/
 @media only screen and (max-width: 991px) {
-	div.dropdown #dropdown-menu-button {
+	.dropdown #dropdown-menu-button {
 		padding-left: 0ch;
 	}
 }
@@ -445,17 +326,8 @@ div#toggle-btn button {
 	.professor-header {
 		white-space: normal;
 	}
-
-	#professors-other-courses {
-		padding-top: 20px;
-	}
 	.row {
 		text-align: center;
-	}
-
-	#rate-button {
-		margin: auto;
-		display: inline-block;
 	}
 	#grades-button {
 		margin: 0 auto;
@@ -486,11 +358,6 @@ div#toggle-btn button {
 		margin: 0 auto;
 	}
 
-	.review-table-information { width: 125px; }
-	.review-table-professor   { width: 100px; }
-	.review-table-verify      { width: 100px; }
-	.review-table-status      { width: 100px; }
-
 	table {
 		word-wrap: normal;
 	}
@@ -518,18 +385,6 @@ div#toggle-btn button {
 
 	.footer-info {
 		position: static;
-	}
-
-	#rateyo-rating {
-		margin: 0 auto;
-	}
-
-	#course-reviews-button, #testudo-button {
-		position: relative;
-	}
-
-	#testudo-button {
-		float: right;
 	}
 
 

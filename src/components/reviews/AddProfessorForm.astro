@@ -1,0 +1,90 @@
+---
+// The Add Professor/TA form without JavaScript: a normal form post to
+// /add_professor. That page saves it and redirects to /?added=professor, or
+// shows this form again with the errors and what was typed. The note's × is
+// a hidden checkbox whose label is the ×; checking it hides the note.
+import StarRating from "@/components/reviews/StarRating.astro";
+import { REVIEW_GRADES } from "@/lib/reviews";
+
+interface Props {
+  /** after a failed post: one message per field, and what was typed */
+  errors?: Record<string, string>;
+  values?: Record<string, string>;
+}
+const { errors = {}, values: v = {} } = Astro.props;
+const user = Astro.locals.user;
+const err = (field: string) => errors[field] ?? null;
+const invalid = (field: string, base: string) => `${base}${err(field) ? " is-invalid" : ""}`;
+const feedback = (field: string) => `font-size: 15px;${err(field) ? " display: block;" : ""}`;
+---
+<form id="professor-form-add" action="/add_professor" method="post">
+  {!user && (
+    <>
+      <input type="checkbox" class="pt-dismiss" id="dismiss-note-add" aria-label="Dismiss the note" />
+      <div class="alert alert-primary text-center info-alert w-100 rounded-0">
+        <label class="close mb-0" for="dismiss-note-add" aria-hidden="true">&times;</label>
+        <strong>Note:</strong> <a href="/login" target="_blank">Register</a> to save your reviews to an account and to put a username next to your reviews
+      </div>
+    </>
+  )}
+  <fieldset class="p-2">
+    <div id="review-left-wrapper-add" class="no_select review-left-wrapper">
+      <div id="div_id_name" class="form-group">
+        <div><input type="text" name="name" placeholder="Instructor Name" required class={invalid("name", "textinput textInput form-control")} id="id_name" value={v.name} /></div>
+      </div>
+      <div id="name_errors" class="invalid-feedback text-center mb-3" style={feedback("name")}>{err("name")}</div>
+      <div id="div_id_type_" class="form-group">
+        <div>
+          <div class="custom-control custom-radio custom-control-inline">
+            <input type="radio" class={invalid("type_", "custom-control-input")} name="type_" value="professor" id="id_type__0" required checked={v.type_ === "professor"} />
+            <label class="custom-control-label" for="id_type__0">Professor</label>
+          </div>
+          <div class="custom-control custom-radio custom-control-inline">
+            <input type="radio" class={invalid("type_", "custom-control-input")} name="type_" value="TA" id="id_type__1" required checked={v.type_ === "TA"} />
+            <label class="custom-control-label" for="id_type__1">TA</label>
+          </div>
+        </div>
+      </div>
+      <div id="type__errors" class="invalid-feedback text-center mb-3" style={feedback("type_")}>{err("type_")}</div>
+      <div id="div_id_course" class="form-group">
+        <div><input type="text" name="course" placeholder="Course" id="id_course_add" class={invalid("course", "textinput textInput form-control")} value={v.course} /></div>
+      </div>
+      <div id="course_errors" class="invalid-feedback text-center mb-3" style={feedback("course")}>{err("course")}</div>
+      <div id="div_id_grade" class="form-group">
+        <div>
+          <select name="grade" id="id_grade_add" class={invalid("grade", "select custom-select")}>
+            <option value="" selected={!v.grade}>Expected Grade</option>
+            {REVIEW_GRADES.map((g) => <option value={g} selected={v.grade === g}>{g}</option>)}
+          </select>
+        </div>
+      </div>
+      <div id="grade_errors" class="invalid-feedback text-center mb-3" style={feedback("grade")}>{err("grade")}</div>
+      <div id="div_id_rating">
+        <StarRating id="rateYo_add" value={Number(v.rating) || 0} invalid={!!err("rating")} />
+      </div>
+      <div id="rating_errors" class="invalid-feedback text-center mb-3" style={feedback("rating")}>{err("rating")}</div>
+      <div class="form-group">
+        <div><input type="submit" name="submit" value="Submit" class="btn btn-warning w-100 mt-3" id="submit-add-form" /></div>
+      </div>
+    </div>
+    <div id="review-right-wrapper-add" class="review-right-wrapper">
+      <div id="div_id_content" class="form-group mb-0">
+        <div>
+          <textarea name="content" required cols="40" rows="10" maxlength="10000" id="id_content_add" placeholder="Please keep the review relevant to the instructor's teaching..." style={user ? "height: 15.8rem; margin: auto; border-bottom-left-radius: 0rem;" : "height: 18rem;"} class={invalid("content", "textarea form-control")}>{v.content}</textarea>
+        </div>
+      </div>
+      {user && (
+        <div class="anonymous-checkbox">
+          <div class="form-group mb-0">
+            <div id="div_id_anonymous" class="custom-control custom-checkbox">
+              <input type="checkbox" name="anonymous" class="checkboxinput custom-control-input" id="id_anonymous_add" checked={v.content === undefined || v.anonymous === "on"} />
+              <label for="id_anonymous_add" class="custom-control-label">Post Anonymously</label>
+            </div>
+          </div>
+        </div>
+      )}
+      <a href="/about#tips" target="_blank" style="float:right; font-size:15px">Not sure what to write?</a>
+      <div id="content_errors" class="invalid-feedback text-center mb-3" style={feedback("content")}>{err("content")}</div>
+    </div>
+  </fieldset>
+</form>

@@ -1,7 +1,7 @@
 ---
 // A text input with the live site's form markup (form-group wrapper, label
 // with * when required, field_class div, help text), followed by a
-// "<name>_errors" div. src/scripts/auth-forms.ts fills in the error and toggles is-invalid.
+// "<name>_errors" div holding the server's error, if any.
 interface Props {
   name: string;
   id?: string;
@@ -14,6 +14,10 @@ interface Props {
   help?: string;
   autocomplete?: string;
   maxlength?: number;
+  minlength?: number;
+  /** a regular expression the whole value must match, and what to tell the user if not */
+  pattern?: string;
+  title?: string;
   /** extra classes on the form-group div */
   wrapperClass?: string;
   labelClass?: string;
@@ -29,7 +33,7 @@ interface Props {
 }
 const {
   name, id = `id_${name}`, label, type = "text", placeholder, value, required = false, disabled = false,
-  help, autocomplete, maxlength, wrapperClass, labelClass, fieldClass, errorClass, error,
+  help, autocomplete, maxlength, minlength, pattern, title, wrapperClass, labelClass, fieldClass, errorClass, error,
   inputClass = type === "email" ? "emailinput" : "textinput textInput",
   errorId = `${name}_errors`,
 } = Astro.props;
@@ -45,6 +49,9 @@ const {
       type={type}
       name={name}
       maxlength={maxlength}
+      minlength={minlength}
+      pattern={pattern}
+      title={title}
       placeholder={placeholder}
       value={value ?? undefined}
       id={id}
@@ -57,4 +64,4 @@ const {
     {help && <small id={`hint_id_${name}`} class="form-text text-muted">{help}</small>}
   </div>
 </div>
-<div id={errorId} data-error-for={name} class:list={["invalid-feedback", errorClass, { "d-block": !!error }]} style="font-size: 15px" set:html={error ?? ""} />
+<div id={errorId} class:list={["invalid-feedback", errorClass, { "d-block": !!error }]} style="font-size: 15px" set:html={error ?? ""} />

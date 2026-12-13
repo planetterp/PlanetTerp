@@ -3,6 +3,7 @@ import { cached } from "./cache";
 import { query, queryOne } from "./db";
 import { averageGpaSql, EXCLUDE_PF_SQL, RECENT_SQL } from "./grades";
 import { Semester } from "./semester";
+import type { TableCell } from "./data-table";
 
 export const GENEDS = [
   "FSAW", "FSAR", "FSMA", "FSOC", "FSPW", "DSHS", "DSHU", "DSNS", "DSNL",
@@ -132,8 +133,8 @@ export async function gradeInflation(search: string): Promise<[string[], string[
 // ---------------------------------------------------------------------------
 // Table data for /tools/coursedifficulty and /tools/geneds
 
-/** Course difficulty by course: [link html, gpa, num students]. Cached for a week. */
-export const courseDifficultyCourses = cached(async (): Promise<[string, string, number][]> => {
+/** Course difficulty by course: [link, gpa, num students]. Cached for a week. */
+export const courseDifficultyCourses = cached(async (): Promise<TableCell[][]> => {
   const rows = await query<{ name: string; total_students: number; average_gpa: number | null }>(
     `SELECT c.name, SUM(g.num_students) AS total_students, ${averageGpaSql()} AS average_gpa
        FROM home_grade g JOIN home_course c ON c.id = g.course_id
@@ -145,11 +146,11 @@ export const courseDifficultyCourses = cached(async (): Promise<[string, string,
   // courses graded entirely "other" have a null or 0 gpa; skip them
   return rows
     .filter((r) => r.average_gpa)
-    .map((r) => [`<a href='/course/${r.name}' target='_blank'>${r.name}</a>`, fixed2(r.average_gpa!), r.total_students]);
+    .map((r): TableCell[] => [{ text: r.name, href: `/course/${r.name}`, newTab: true }, fixed2(r.average_gpa!), r.total_students]);
 }, WEEK);
 
-/** Course difficulty by department: [link html, gpa, num students]. Cached for a week. */
-export const courseDifficultyDepartments = cached(async (): Promise<[string, string, number][]> => {
+/** Course difficulty by department: [link, gpa, num students]. Cached for a week. */
+export const courseDifficultyDepartments = cached(async (): Promise<TableCell[][]> => {
   const rows = await query<{ department: string; num_students: number; average_gpa: number | null }>(
     `SELECT c.department, SUM(g.num_students) AS num_students, ${averageGpaSql()} AS average_gpa
        FROM home_grade g JOIN home_course c ON c.id = g.course_id
@@ -160,8 +161,8 @@ export const courseDifficultyDepartments = cached(async (): Promise<[string, str
   );
   return rows
     .filter((r) => r.average_gpa != null)
-    .map((r) => [
-      `<a href='/search?query=${r.department}' target='_blank'>${r.department}</a>`,
+    .map((r): TableCell[] => [
+      { text: r.department, href: `/search?query=${encodeURIComponent(r.department)}`, newTab: true },
       fixed2(r.average_gpa!),
       r.num_students,
     ]);
@@ -169,7 +170,7 @@ export const courseDifficultyDepartments = cached(async (): Promise<[string, str
 
 /**
  * Courses fulfilling every gened in `geneds`:
- * [link html, title, credits, gpa or "No grade data available", geneds].
+ * [link, title, credits, gpa or "No grade data available", geneds].
  * This covers all courses (not only recent ones), and the GPA is over recent
  * grades including P/F semesters.
  */
@@ -186,8 +187,8 @@ export async function genedCourses(geneds: string[]) {
        JOIN home_course c ON c.id = ge.course_id`,
     [wanted, wanted.length],
   );
-  return rows.map((r) => [
-    `<a href='/course/${r.name}'>${r.name}</a>`,
+  return rows.map((r): TableCell[] => [
+    { text: r.name, href: `/course/${r.name}` },
     r.title,
     r.credits,
     r.average_gpa ? fixed2(r.average_gpa) : "No grade data available",

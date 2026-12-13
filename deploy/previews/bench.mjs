@@ -23,7 +23,7 @@ const pages = [
   ["Professor: Nelson Padua-Perez", "/professor/padua-perez"],
   ["Search", "/search?query=engl"],
   ["Grades", "/grades"],
-  ["Grades: CMSC131", "/grades", { course: "CMSC131" }],
+  ["Grades: CMSC131", "/grades?course=CMSC131"],
   ["Course difficulty", "/tools/coursedifficulty"],
   ["API", "/api/v1"],
   ["API: courses", "/api/v1/courses"],
@@ -40,16 +40,11 @@ const pages = [
   ["API: search", "/api/v1/search?query=engl"],
 ];
 
-// `form` makes it a form POST; the Origin header must match or the site rejects it
 // Cloudflare only adds its Server-Timing header to requests that accept HTML;
 // its cfOrigin value is how long it waited on the server (no GitHub-to-Cloudflare network)
-async function time(url, form) {
-  const headers = { Accept: "text/html" };
-  const init = form
-    ? { method: "POST", body: new URLSearchParams(form), headers: { ...headers, Origin: new URL(url).origin } }
-    : { headers };
+async function time(url) {
   const start = performance.now();
-  const res = await fetch(url, { redirect: "manual", ...init });
+  const res = await fetch(url, { redirect: "manual", headers: { Accept: "text/html" } });
   await res.arrayBuffer();
   const server = (res.headers.get("server-timing") ?? "").match(/cfOrigin;dur=([\d.]+)/)?.[1];
   return { ms: performance.now() - start, server: server == null ? null : Number(server), status: res.status };
@@ -60,11 +55,8 @@ const fmt = (ms) => (ms < 10 ? ms.toFixed(1) : Math.round(ms).toString());
 // Everything a browser downloads from the site for a page: the response, and for
 // HTML its stylesheets, scripts, images and icon, plus the fonts those stylesheets
 // use and the modules those scripts import (one level: nothing further is followed). Other sites' files (analytics, ads) are left out.
-async function pageSize(url, form) {
-  const init = form
-    ? { method: "POST", body: new URLSearchParams(form), headers: { Origin: new URL(url).origin } }
-    : {};
-  const res = await fetch(url, { redirect: "manual", ...init });
+async function pageSize(url) {
+  const res = await fetch(url, { redirect: "manual" });
   const body = Buffer.from(await res.arrayBuffer());
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return { html: body.length, total: body.length };
 
@@ -105,7 +97,7 @@ async function pageSize(url, form) {
 const fmtSize = (bytes) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`);
 
 const rows = [];
-for (const [label, path, form] of pages) {
+for (const [label, path] of pages) {
   const first = {};
   const samples = { base: [], head: [] };
   const serverSamples = { base: [], head: [] };
@@ -113,7 +105,7 @@ for (const [label, path, form] of pages) {
   const sizes = {};
   async function request(site) {
     try {
-      const { ms, server, status } = await time(sites[site] + path, form);
+      const { ms, server, status } = await time(sites[site] + path);
       statuses[site].add(status);
       return { ms, server };
     } catch {
@@ -123,7 +115,7 @@ for (const [label, path, form] of pages) {
   }
   // the page's first request, before anything else has requested it
   for (const site of ["base", "head"]) first[site] = (await request(site))?.ms ?? null;
-  for (const site of ["base", "head"]) sizes[site] = await pageSize(sites[site] + path, form).catch(() => ({ html: 0, total: 0 }));
+  for (const site of ["base", "head"]) sizes[site] = await pageSize(sites[site] + path).catch(() => ({ html: 0, total: 0 }));
   for (let i = 0; i < ROUNDS; i++) {
     for (const site of ["base", "head"]) {
       const r = await request(site);

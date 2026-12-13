@@ -1,67 +1,25 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import "@/styles/tabs.css";
 import ReviewsTable from "@/components/ReviewsTable.astro";
-import AdminModals from "@/components/admin/AdminModals.astro";
-import { query } from "@/lib/db";
+import Dialog from "@/components/Dialog.astro";
+import MergeDialog from "@/components/admin/MergeDialog.astro";
+import { actions } from "astro:actions";
+import { query, queryOne } from "@/lib/db";
 import { getReviews } from "@/lib/reviews";
 import { requireMod } from "@/lib/require-mod";
-import { queryOne } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
-import { escapeHtml } from "@/lib/text";
-import type { ReviewNotifier } from "@/lib/admin";
-import {
-  deleteProfessor, editProfessor, isStatus, mergeProfessors, reviewHelp,
-  setProfessorSlug, verifyProfessor, verifyReview,
-} from "@/lib/admin";
+import { mergeDialogId, similarProfessors } from "@/lib/admin";
 
 const denied = requireMod(Astro);
 if (denied) return denied;
-const user = Astro.locals.user!;
 
-// Admin.email_user: tell the reviewer their review's new status
-const emailReviewer: ReviewNotifier = async ({ userId, status, professor }) => {
-  const reviewer = await queryOne<{ email: string | null; send_review_email: number }>(
-    "SELECT email, send_review_email FROM home_user WHERE id = ?",
-    [userId],
-  );
-  if (!reviewer?.send_review_email) return;
-  const statusText = { pending: "Unverified", rejected: "Rejected", verified: "Verified" }[status];
-  const site = process.env.SITE_URL || Astro.url.origin;
-  const message =
-    `Your review for <a href="${site}/professor/${professor.slug}">${escapeHtml(professor.name)}</a> has been ${statusText.toLowerCase()}.<br />` +
-    `<br /> If you would no longer like to receive review verification emails, you can disable them on ` +
-    `<a href="${site}/profile#settings">your profile settings page</a>.`;
-  sendEmail(reviewer, `PlanetTerp Review ${statusText}`, message);
-};
-
-if (Astro.request.method === "POST") {
-  const f = await Astro.request.formData();
-  const s = (k: string) => String(f.get(k) ?? "");
-  const n = (k: string) => Number.parseInt(s(k), 10);
-  const json = (body: unknown) => Response.json(body);
-  const adminUrl = `${Astro.url.origin}/admin`;
-
-  switch (s("action_type")) {
-    case "review_verify":
-      if (!isStatus(s("verified"))) return json({ success: false, error_msg: "Invalid status" });
-      return json(await verifyReview(n("id_"), s("verified") as any, user, emailReviewer));
-    case "review_help":
-      return json(await reviewHelp(n("id_"), adminUrl));
-    case "professor_verify":
-      if (!isStatus(s("verified"))) return json({ success: false, error_msg: "Invalid status" });
-      return json(await verifyProfessor(n("id_"), s("verified") as any, s("override") === "true"));
-    case "professor_delete":
-      return json(await deleteProfessor(n("id_")));
-    case "professor_edit":
-      return json(await editProfessor(n("id_"), { name: s("name"), slug: s("slug"), type: s("type") }));
-    case "professor_merge":
-      return json(await mergeProfessors(n("subject_id"), n("target_id")));
-    case "professor_slug":
-      return json(await setProfessorSlug(n("professor_id"), s("slug")));
-    default:
-      return new Response("Unknown action", { status: 400 });
-  }
-}
+// the dialogs a moderator form (src/actions) asked for: possible duplicates
+// of a professor being verified, or a slug for one whose name can't be slugged
+const result = Astro.getActionResult(actions.moderate)?.data;
+const similar = result?.dialog === "info-modal" && result.professorId ? await similarProfessors(result.professorId) : null;
+const slugFor = result?.dialog === "slug-modal" && result.professorId
+  ? await queryOne<{ id: number; name: string }>("SELECT id, name FROM home_professor WHERE id = ?", [result.professorId])
+  : null;
 
 const [reviews, professors] = await Promise.all([
   getReviews({ status: "pending", order: "oldest" }),
@@ -69,22 +27,22 @@ const [reviews, professors] = await Promise.all([
 ]);
 ---
 <Layout title="Admin | PlanetTerp">
-  <AdminModals />
   <br />
-  <ul class="nav nav-tabs" role="tablist">
+  <div class="pt-tabs">
+  <ul class="nav nav-tabs">
     <li class="nav-item">
-      <a class="nav-link active" data-toggle="tab" href="#reviews-noscroll" role="tab">Unverified Reviews <span id="review-counter" class="badge badge-primary">{reviews.length}</span></a>
+      <a class="nav-link" href="#reviews">Unverified Reviews <span id="review-counter" class="badge badge-primary">{reviews.length}</span></a>
     </li>
     <li class="nav-item">
-      <a class="nav-link" data-toggle="tab" href="#professors-noscroll" role="tab">Unverified Professors <span id="professor-counter" class="badge badge-primary">{professors.length}</span></a>
+      <a class="nav-link" href="#professors">Unverified Professors <span id="professor-counter" class="badge badge-primary">{professors.length}</span></a>
     </li>
   </ul>
 
   <div class="tab-content container mt-4">
-    <div class="tab-pane fade show active" id="reviews-noscroll" role="tabpanel">
-      <ReviewsTable reviews={reviews} columns={["information", "review", "action"]} actionType="unverified" emptyText="There are no reviews to verify!" />
+    <div class="tab-pane" id="reviews">
+      <ReviewsTable reviews={reviews} columns={["information", "review", "action"]} actionType="unverified" hash="#reviews" emptyText="There are no reviews to verify!" />
     </div>
-    <div class="tab-pane fade" id="professors-noscroll" role="tabpanel">
+    <div class="tab-pane" id="professors">
       <table class="table table-striped professors-table">
         <thead><tr><th>Name</th><th>Type</th><th>Action</th></tr></thead>
         <tbody>
@@ -94,16 +52,18 @@ const [reviews, professors] = await Promise.all([
               <td>{p.name} ({p.id})</td>
               <td>{p.type}</td>
               <td>
-                <div class={`unverified_professor_${p.id} container`} style="white-space: nowrap;">
+                <form method="post" action={`${actions.moderate}#professors`} class={`unverified_professor_${p.id} container m-0`} style="white-space: nowrap;">
+                  <input type="hidden" name="id_" value={p.id} />
                   <div class="row"><div class="col">
-                    <button class="btn btn-success w-100" data-professor-action="verified" data-professor-id={p.id} style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
+                    <button class="btn btn-success w-100" name="action_type" value="professor_verified" style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">Verify</button>
                   </div></div>
                   <div class="row"><div class="col btn-group">
-                    <button class="btn btn-danger w-50" data-professor-action="rejected" data-professor-id={p.id} style="border-top-left-radius: 0;">Reject</button>
-                    <button class="btn btn-primary rounded-0" data-merge-subject-id={p.id} data-merge-subject-name={p.name}>Merge</button>
-                    <button class="btn btn-dark" data-professor-action="professor_delete" data-professor-id={p.id} style="border-top-right-radius: 0;">Delete</button>
+                    <button class="btn btn-danger w-50" name="action_type" value="professor_rejected" style="border-top-left-radius: 0;">Reject</button>
+                    <button type="button" class="btn btn-primary rounded-0" commandfor={mergeDialogId(p)} command="show-modal">Merge</button>
+                    <button class="btn btn-dark" name="action_type" value="professor_delete" style="border-top-right-radius: 0;">Delete</button>
                   </div></div>
-                </div>
+                </form>
+                <MergeDialog subject={p} hash="#professors" />
               </td>
             </tr>
           ))}
@@ -111,17 +71,44 @@ const [reviews, professors] = await Promise.all([
       </table>
     </div>
   </div>
+  </div>
+
+  {similar && (
+    <Dialog id="info-modal" titleClass="col-11 text-center" open>
+      <Fragment slot="title">
+        This {similar.professor.type} might be a duplicate of one of the professors below.<br />
+        <i>{similar.professor.name}</i> ({similar.professor.id}) has taught: {similar.professor.courses.join(", ") || "No Courses"}
+      </Fragment>
+      <table class="table"><tbody>
+        {similar.similar.map((p) => (
+          <tr class="row">
+            <td class="col-3 text-center"><a href={`/professor/${p.slug}`} target="_blank">{p.name}</a><br /> (ID: {p.id})</td>
+            <td class="col-6 text-center">{p.courses.join(", ") || "No Courses"}</td>
+            <td class="col-3 text-center">
+              <button type="button" class="btn btn-primary" commandfor={mergeDialogId(similar.professor, p)} command="show-modal">Merge</button>
+              <MergeDialog subject={similar.professor} target={p} hash="#professors" />
+            </td>
+          </tr>
+        ))}
+      </tbody></table>
+      <form method="post" action={`${actions.moderate}#professors`} class="m-0">
+        <input type="hidden" name="id_" value={similar.professor.id} />
+        <button class="btn btn-success w-100" name="action_type" value="professor_verify_anyway">Verify</button>
+      </form>
+    </Dialog>
+  )}
+
+  {slugFor && (
+    <Dialog id="slug-modal" size="default" title={`The name '${slugFor.name}' cannot be slugged automatically. Please enter a slug below.`} bodyForm="slug-form" action={`${actions.moderate}#professors`} open>
+      <input type="hidden" name="action_type" value="professor_slug" />
+      <input type="hidden" name="professor_id" value={slugFor.id} />
+      <input class={`form-control${result?.errors?.slug ? " is-invalid" : ""}`} name="slug" placeholder="EX: Andres De Los Reyes = reyes_los_de_andres" value={result?.values?.slug} required aria-label="Slug" />
+      <div class="invalid-feedback" style={`font-size: 15px;${result?.errors?.slug ? " display: block;" : ""}`}>{result?.errors?.slug}</div>
+      <button type="submit" class="btn btn-primary float-right mt-3">Done</button>
+    </Dialog>
+  )}
 </Layout>
 
 <script>
-  import $ from "@/scripts/bootstrap";
-  // #reviews / #professors select a tab; tab ids end in -noscroll so the browser doesn't jump
-  const hash = location.hash;
-  if (hash) {
-    const link = document.querySelector<HTMLElement>(`.nav-tabs a[href="${hash}-noscroll"]`);
-    if (link) $(link).tab("show");
-  }
-  $(".nav-tabs a").on("shown.bs.tab", (e) =>
-    history.replaceState(undefined, "", e.currentTarget.getAttribute("href")!.replace("-noscroll", "")),
-  );
+  import "@/scripts/tabs";
 </script>

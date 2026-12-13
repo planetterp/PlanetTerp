@@ -29,7 +29,8 @@ if [ -z "$port" ]; then
   port=$(awk 'BEGIN { p = 8099 } $2 > p { p = $2 } END { print p + 1 }' /srv/previews/ports)
   echo "$name $port" >> /srv/previews/ports
 fi
-printf 'HOST=127.0.0.1\nPORT=%s\nSITE_URL=https://%s.%s\n' "$port" "$name" "$domain" > "/srv/previews/$name/.env"
+# ANALYTICS=false: test sites send nothing to Google Analytics
+printf 'HOST=127.0.0.1\nPORT=%s\nSITE_URL=https://%s.%s\nANALYTICS=false\n' "$port" "$name" "$domain" > "/srv/previews/$name/.env"
 systemctl restart "preview@$name"
 for _ in $(seq 30); do curl -fs -o /dev/null "http://127.0.0.1:$port/" && break; sleep 1; done
 EOF

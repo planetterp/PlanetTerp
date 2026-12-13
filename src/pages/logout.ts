@@ -1,9 +1,8 @@
-// Login required; honors ?next=.
 import type { APIRoute } from "astro";
-import { loginUrl, logout, safeNext } from "@/lib/auth";
+import { logout } from "@/lib/auth";
 
-export const GET: APIRoute = ({ url, cookies, locals, redirect }) => {
-  if (!locals.user) return redirect(loginUrl(url));
+export const GET: APIRoute = ({ cookies, locals, redirect }) => {
+  if (!locals.user) return redirect("/login");
   logout(cookies);
-  return redirect(safeNext(url.searchParams.get("next"), "/"));
+  return redirect("/");
 };

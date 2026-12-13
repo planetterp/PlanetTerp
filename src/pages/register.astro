@@ -1,0 +1,66 @@
+---
+// POST: create the account and log in, then go to /profile; or show the login
+// page again with the errors. The form lives on /login.
+import LoginPage from "@/components/auth/LoginPage.astro";
+import { queryOne } from "@/lib/db";
+import { escapeHtml } from "@/lib/text";
+import {
+  createUser, EMAIL_INVALID, formString, getUserById, isValidEmail, login, maxLengthError,
+  normalizeEmail, passwordFormError, passwordModelError,
+} from "@/lib/auth";
+
+if (Astro.request.method !== "POST") return Astro.redirect("/login");
+
+const USERNAME_RE = /^[\p{L}\p{N}_]+$/u; // python's unicode `^[\w\d]+$`
+const USERNAME_TAKEN = "A user with that username already exists.";
+const EMAIL_TAKEN =
+  'A user with that email already exists. If you forgot your <br /> password, please <button type="button" class="pt-link-button p-0" ' +
+  'commandfor="password-reset-modal" command="show-modal" style="color: red;"> <strong>reset your password</strong></button> or login on the left.';
+
+const form = await Astro.request.formData();
+const username = formString(form, "username");
+const rawEmail = formString(form, "email");
+const email = rawEmail ? normalizeEmail(rawEmail) : null;
+const password = formString(form, "password");
+const errors: Record<string, string> = {};
+
+// username: form field checks, then model validators, then uniqueness
+if (!username) errors.username = "You must enter a username";
+else {
+  const tooLong = maxLengthError(username, 22);
+  if (tooLong) errors.username = tooLong;
+  else if (!USERNAME_RE.test(username)) errors.username = "Username can only contain alphanumeric characters and underscores";
+  else if ([...username].length < 2) errors.username = "Username must be at least 2 characters";
+  else if (await queryOne("SELECT 1 FROM home_user WHERE username = ?", [username])) errors.username = USERNAME_TAKEN;
+}
+
+if (email !== null) {
+  if (!isValidEmail(rawEmail)) errors.email = EMAIL_INVALID;
+  else {
+    const tooLong = maxLengthError(rawEmail, 254);
+    if (tooLong) errors.email = tooLong;
+    else if (await queryOne("SELECT 1 FROM home_user WHERE email = ?", [email])) errors.email = EMAIL_TAKEN;
+  }
+}
+
+const pwError = passwordFormError(password) ?? passwordModelError(password);
+if (pwError) errors.password = pwError;
+
+if (!Object.keys(errors).length) {
+  try {
+    const id = await createUser(username, email, password);
+    await login(Astro.cookies, (await getUserById(id))!);
+    return Astro.redirect("/profile", 303);
+  } catch (e: any) {
+    if (e?.code !== "ER_DUP_ENTRY") throw e;
+    // lost a race with another registration
+    if (/email'$/.test(String(e.sqlMessage ?? ""))) errors.email = EMAIL_TAKEN;
+    else errors.username = USERNAME_TAKEN;
+  }
+}
+
+// escape everything but our own trusted html message
+for (const k in errors) if (errors[k] !== EMAIL_TAKEN) errors[k] = escapeHtml(errors[k]);
+Astro.response.status = 422;
+---
+<LoginPage register={{ errors, username, email: rawEmail }} />

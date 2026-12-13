@@ -2,9 +2,8 @@
 import Layout from "@/layouts/Layout.astro";
 import ReviewsTable from "@/components/ReviewsTable.astro";
 import ReviewsControls from "@/components/reviews/ReviewsControls.astro";
-import AdminModals from "@/components/admin/AdminModals.astro";
 import { queryOne } from "@/lib/db";
-import { getReviews } from "@/lib/reviews";
+import { getReviews, reviewView } from "@/lib/reviews";
 
 const name = Astro.params.name!;
 if (!/^[A-Za-z]{4}[\dA-Za-z]{3,6}\+?$/.test(name)) return Astro.rewrite("/404");
@@ -14,13 +13,13 @@ const course = await queryOne<{ id: number; name: string }>("SELECT id, name FRO
 if (!course) return Astro.rewrite("/404");
 
 const reviews = await getReviews({ courseId: course.id, status: "verified", order: "newest" });
+const view = reviewView(Astro.url.searchParams, "professor");
 const professors = [...new Map(reviews.map((r) => [r.professor_id, r.professor_name])).entries()]
   .sort((a, b) => a[1].localeCompare(b[1]))
   .map(([value, label]) => ({ value, label }));
 const columns = Astro.locals.user?.isMod ? (["information", "review", "action"] as const) : (["information", "review"] as const);
 ---
 <Layout title={`${course.name} | PlanetTerp`} description={`View reviews for ${course.name} at the University of Maryland — College Park.`}>
-  {Astro.locals.user?.isMod && <AdminModals />}
   <br />
   <div class="container">
     <div class="row">
@@ -31,9 +30,9 @@ const columns = Astro.locals.user?.isMod ? (["information", "review", "action"] 
   </div>
 
   {reviews.length > 0 ? (
-    <ReviewsControls filterBy="professor-id" filterLabel="Professor Filter:" allLabel="All Professors" options={professors}>
+    <ReviewsControls view={view} filterLabel="Professor Filter:" allLabel="All Professors" options={professors}>
       <div id="reviews-table-container" class="px-3">
-        <ReviewsTable reviews={reviews} columns={[...columns]} emptyText="" />
+        <ReviewsTable reviews={reviews} columns={[...columns]} emptyText="" view={view} />
       </div>
     </ReviewsControls>
   ) : (

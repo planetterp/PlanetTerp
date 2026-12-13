@@ -1,11 +1,14 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import DataTable, { type Column } from "@/components/DataTable.astro";
 import { courseDifficultyCourses, courseDifficultyDepartments } from "@/lib/tools";
 
-// rendered into the page so the tables don't wait on a separate request
 const [departments, courses] = await Promise.all([courseDifficultyDepartments(), courseDifficultyCourses()]);
-// "<" escaped so the JSON can't close its <script> element
-const json = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+const columns = (first: string): Column[] => [
+  { key: first.toLowerCase(), label: first },
+  { key: "gpa", label: "Average GPA", numeric: true },
+  { key: "students", label: "# Students", numeric: true },
+];
 
 const site = Astro.url.origin;
 const description = "A list of the easiest and hardest courses and departments by GPA at the University of Maryland — College Park.";
@@ -17,9 +20,7 @@ const description = "A list of the easiest and hardest courses and departments b
     <meta property="og:image" content={`${site}/static/images/tools/coursedifficulty.png`} />
     <meta property="og:image:alt" content='A screenshot of a page titled "Easiest & Hardest Courses & Departments". It is for courses and departments at the University of Maryland. There are two tables with headers "Difficulty by department" and "Difficulty by course". These list each department and course on PlanetTerp as well as their average GPA and the number of students in each.' />
     <meta property="og:url" content={`${site}/tools/coursedifficulty`} />
-    <link rel="stylesheet" type="text/css" href="/static/css/datatables.min.css" />
     <style is:inline>
-      .dataTables_filter { float: left !important; }
       .table-container { max-width: 800px; }
     </style>
   </Fragment>
@@ -34,26 +35,15 @@ const description = "A list of the easiest and hardest courses and departments b
     <h2>Difficulty by department</h2>
 
     <div class="table-container">
-      <table id="departments-table" class="table table-bordered">
-        <thead>
-          <tr><th>Department</th><th>Average GPA</th><th># Students</th></tr>
-        </thead>
-      </table>
+      <DataTable name="department" columns={columns("Department")} rows={departments} />
     </div>
 
     <h2 class="pt-3">Difficulty by course</h2>
 
     <div class="table-container">
-      <table id="courses-table" class="table table-bordered">
-        <thead>
-          <tr><th>Course</th><th>Average GPA</th><th># Students</th></tr>
-        </thead>
-      </table>
+      <DataTable name="course" columns={columns("Course")} rows={courses} />
     </div>
   </div>
-
-  <script is:inline type="application/json" id="departments-data" set:html={json(departments)} />
-  <script is:inline type="application/json" id="courses-data" set:html={json(courses)} />
 
   <br />
   <hr />
@@ -66,12 +56,3 @@ const description = "A list of the easiest and hardest courses and departments b
     <p class="pb-3">Data is not guaranteed to be correct. The source of the data can be found <a href="/about#credits">here</a>.</p>
   </div>
 </Layout>
-
-<script>
-  import { DataTable } from "@/scripts/data-table";
-
-  for (const type of ["departments", "courses"]) {
-    const data = JSON.parse(document.getElementById(`${type}-data`)!.textContent!);
-    new DataTable(document.getElementById(`${type}-table`) as HTMLTableElement).setData(data);
-  }
-</script>

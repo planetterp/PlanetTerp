@@ -1,0 +1,61 @@
+---
+// A Bootstrap-looking tooltip without Bootstrap's JavaScript: the bubble is in
+// the page, and CSS shows it on hover and keyboard focus, so it works with
+// JavaScript off. Wraps what it describes:
+//   <Tooltip text="..." placement="right"><i class="fas fa-info-circle"></i></Tooltip>
+// In a box that scrolls sideways (the reviews tables on profile and user
+// pages) the bubble would be clipped at the box's edge; a small script pins it
+// to the screen on hover instead (see below). Without JavaScript it's only
+// clipped there.
+interface Props {
+  text: string;
+  placement?: "left" | "right";
+  /** the element that hosts it: a span, or a button (in an input group) */
+  as?: "span" | "button";
+  class?: string;
+}
+const { text, placement = "right", as: Tag = "span", class: className = "" } = Astro.props;
+const id = `pt-tooltip-${Math.random().toString(36).slice(2, 10)}`;
+---
+<Tag class={`pt-tooltip pt-tooltip-${placement} ${className}`.trim()} tabindex={Tag === "span" ? "0" : undefined} type={Tag === "button" ? "button" : undefined} aria-describedby={id}><slot /><span class={`tooltip ${placement === "left" ? "bs-tooltip-left" : "bs-tooltip-right"}`} role="tooltip" id={id}><span class="arrow"></span><span class="tooltip-inner">{text}</span></span></Tag>
+
+<style is:global>
+  .pt-tooltip { position: relative; display: inline-block; }
+  .pt-tooltip > .tooltip {
+    width: max-content;
+    max-width: calc(200px + 0.8rem); /* .tooltip-inner's max-width + the placement padding */
+    top: 50%;
+    transform: translateY(-50%);
+    /* none while hidden, so it takes no room: hidden but laid out, it would
+       make the box around a table scroll sideways */
+    display: none;
+    pointer-events: none;
+  }
+  .pt-tooltip:hover > .tooltip,
+  .pt-tooltip:focus-visible > .tooltip { display: block; opacity: 0.9; }
+  .pt-tooltip-right > .tooltip { left: 100%; }
+  .pt-tooltip-left > .tooltip { right: 100%; }
+  .pt-tooltip > .tooltip .arrow { top: 50%; margin-top: -0.4rem; }
+  .pt-tooltip .tooltip-inner { display: block; }
+</style>
+
+<script>
+  // pin a tooltip's bubble to the screen while it shows, so a box that scrolls
+  // sideways can't clip it
+  const place = (e: Event) => {
+    const host = (e.target as Element | null)?.closest?.(".pt-tooltip");
+    const bubble = host?.querySelector<HTMLElement>(":scope > .tooltip");
+    if (!host || !bubble) return;
+    const r = host.getBoundingClientRect();
+    const right = host.classList.contains("pt-tooltip-right");
+    Object.assign(bubble.style, {
+      position: "fixed",
+      top: `${r.top + r.height / 2}px`,
+      left: right ? `${r.right}px` : `${r.left}px`,
+      right: "auto",
+      transform: right ? "translateY(-50%)" : "translate(-100%, -50%)",
+    });
+  };
+  document.addEventListener("mouseover", place);
+  document.addEventListener("focusin", place);
+</script>

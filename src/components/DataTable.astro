@@ -1,0 +1,124 @@
+---
+// A table to search, sort and page through. The server renders the view the
+// address asks for, and the page includes every row: the script below then
+// searches as you type and sorts and pages without reloading. Without
+// JavaScript, sorting and paging are links and searching takes Enter.
+// The logic and markup are src/lib/data-table.ts, shared with the script.
+import { renderTable, tableId, tableParam, type Column, type TableCell, type TableConfig } from "@/lib/data-table";
+
+export type { Column };
+interface Props {
+  /** the table's id, and the prefix of its parameters in the address */
+  name: string;
+  columns: Column[];
+  rows: TableCell[][];
+  /** page sizes to choose from, -1 for all; the first is the default */
+  lengthMenu?: number[];
+  emptyText?: string;
+}
+const { name, columns, rows, lengthMenu, emptyText = "No data available in table" } = Astro.props;
+const config: TableConfig = { name, columns, lengthMenu, emptyText };
+const id = tableId(name);
+const parts = renderTable(rows, config, Astro.url);
+// the search form keeps the rest of the address
+const keep = [...Astro.url.searchParams].filter(([key]) => key !== tableParam(name, "q") && key !== tableParam(name, "page"));
+// "<" escaped so the JSON can't close its <script> element
+const data = JSON.stringify({ config, rows }).replace(/</g, "\\u003c");
+---
+<div id={`${id}_wrapper`} class="dataTables_wrapper dt-bootstrap4 no-footer" data-table={name}>
+  <div class="row">
+    <div class="col-sm-12 col-md-6">
+      <form id={`${id}_filter`} class="dataTables_filter" action={`${Astro.url.pathname}#${id}_wrapper`}>
+        {keep.map(([key, value]) => <input type="hidden" name={key} value={value} />)}
+        <label>Search:<input type="search" name={tableParam(name, "q")} value={parts.search} class="form-control form-control-sm" aria-controls={id} /></label>
+      </form>
+    </div>
+    {lengthMenu && <div class="col-sm-12 col-md-6" data-part="length" set:html={parts.length} />}
+  </div>
+  <div class="row">
+    <div class="col-sm-12">
+      <table id={id} class="table table-bordered dataTable no-footer">
+        <thead data-part="thead" set:html={parts.thead} />
+        <tbody data-part="tbody" set:html={parts.tbody} />
+      </table>
+    </div>
+  </div>
+  <div class="row" data-part="paginate" set:html={parts.paginate} />
+  <script is:inline type="application/json" data-table-data set:html={data} />
+</div>
+
+<script>
+  import { renderTable, tableHref, tableParam, type TableCell, type TableConfig } from "@/lib/data-table";
+
+  for (const wrapper of document.querySelectorAll<HTMLElement>("[data-table]")) {
+    const { config, rows } = JSON.parse(wrapper.querySelector("[data-table-data]")!.textContent!) as { config: TableConfig; rows: TableCell[][] };
+    const part = (name: string) => wrapper.querySelector<HTMLElement>(`[data-part="${name}"]`);
+    const input = wrapper.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    // show the view `href` asks for, and put it in the address
+    const show = (href: string) => {
+      const url = new URL(href, location.href);
+      history.replaceState(history.state, "", url.pathname + url.search + location.hash);
+      const parts = renderTable(rows, config, url);
+      for (const key of ["length", "thead", "tbody", "paginate"] as const) {
+        const el = part(key);
+        if (el) el.innerHTML = parts[key];
+      }
+    };
+
+    // sorting, paging and page size: the links, without reloading
+    wrapper.addEventListener("click", (e) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>("[data-part] a[href]");
+      if (!link || link.target || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      // links to courses and departments inside the rows go where they point
+      if (link.closest('[data-part="tbody"]')) return;
+      e.preventDefault();
+      // take only this table's part of the link: another table may have
+      // changed the address since this one was drawn
+      const target = new URL(link.href).searchParams;
+      const next = new URL(location.href);
+      for (const key of ["q", "sort", "dir", "page", "len"]) {
+        const param = tableParam(config.name, key);
+        const value = target.get(param);
+        if (value === null) next.searchParams.delete(param);
+        else next.searchParams.set(param, value);
+      }
+      show(next.href);
+    });
+    // search as you type
+    input.addEventListener("input", () => show(tableHref(new URL(location.href), config.name, { q: input.value.trim(), page: null })));
+    wrapper.querySelector("form")!.addEventListener("submit", (e) => e.preventDefault());
+  }
+</script>
+
+<style is:global>
+  /* the rules of DataTables' Bootstrap 4 stylesheet that these tables use */
+  table.dataTable { clear: both; margin-top: 6px !important; margin-bottom: 6px !important; max-width: none !important; border-collapse: separate !important; border-spacing: 0; }
+  table.dataTable td.dataTables_empty { text-align: center; }
+  table.dataTable td, table.dataTable th { box-sizing: content-box; }
+  /* one border between cells, not two */
+  table.table-bordered.dataTable { border-right-width: 0; }
+  table.table-bordered.dataTable th, table.table-bordered.dataTable td { border-left-width: 0; }
+  table.table-bordered.dataTable th:last-child, table.table-bordered.dataTable td:last-child { border-right-width: 1px; }
+  table.table-bordered.dataTable tbody th, table.table-bordered.dataTable tbody td { border-bottom-width: 0; }
+  div.dataTables_wrapper div.dataTables_length { text-align: right; white-space: nowrap; }
+  div.dataTables_wrapper div.dataTables_filter { margin: 0; }
+  div.dataTables_wrapper div.dataTables_filter label { font-weight: normal; white-space: nowrap; text-align: left; }
+  div.dataTables_wrapper div.dataTables_filter input, form.dataTables_filter input { margin-left: 0.5em; display: inline-block; width: auto; }
+  div.dataTables_wrapper div.dataTables_paginate { margin: 0; white-space: nowrap; text-align: right; }
+  div.dataTables_wrapper div.dataTables_paginate ul.pagination { margin: 2px 0; white-space: nowrap; justify-content: flex-end; }
+  /* sortable headers: the whole cell is the link, with DataTables' ↑↓ */
+  table.dataTable > thead > tr > th { padding-right: 30px; position: relative; }
+  table.dataTable > thead th > a { color: inherit; display: block; text-decoration: none; }
+  table.dataTable > thead th > a::after { content: ""; position: absolute; inset: 0; }
+  table.dataTable > thead .sorting::before, table.dataTable > thead .sorting::after,
+  table.dataTable > thead .sorting_asc::before, table.dataTable > thead .sorting_asc::after,
+  table.dataTable > thead .sorting_desc::before, table.dataTable > thead .sorting_desc::after { position: absolute; bottom: 0.9em; display: block; opacity: 0.3; }
+  table.dataTable > thead .sorting::before, table.dataTable > thead .sorting_asc::before, table.dataTable > thead .sorting_desc::before { right: 1em; content: "↑"; }
+  table.dataTable > thead .sorting::after, table.dataTable > thead .sorting_asc::after, table.dataTable > thead .sorting_desc::after { right: 0.5em; content: "↓"; }
+  table.dataTable > thead .sorting_asc::before, table.dataTable > thead .sorting_desc::after { opacity: 1; }
+  @media screen and (max-width: 767px) {
+    div.dataTables_wrapper div.dataTables_length, div.dataTables_wrapper .dataTables_filter, div.dataTables_wrapper div.dataTables_paginate { text-align: center; }
+    div.dataTables_wrapper div.dataTables_paginate ul.pagination { justify-content: center !important; }
+  }
+</style>

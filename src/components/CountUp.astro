@@ -1,0 +1,126 @@
+---
+/**
+ * A number that counts up from 0, in CSS instead of JavaScript.
+ *
+ * --pt-p is animated from 0 to 1 and --pt-n = floor(p x total). (Animating
+ * --pt-n straight to var(--pt-total) works in Chrome, but Firefox won't
+ * interpolate a keyframe value with var() in it.) The number is shown in five
+ * pieces, each a CSS counter, so it keeps its commas:
+ *   millions + ","   shown once n >= 1,000,000
+ *   thousands + ","  padded to 3 digits when millions are shown, else unpadded,
+ *                    hidden while n < 1,000
+ *   units            padded to 3 digits once n >= 1,000
+ * A piece is hidden with font-size: 0 (min(1, x) is 0 or 1 for an integer x).
+ * The real number is next to the animation at size 0 while counting: it's what
+ * screen readers read and what gets copied, and it replaces the animation when
+ * the count ends. Browsers without the CSS, and visitors who prefer reduced
+ * motion, only see it. The count takes 16 s.
+ */
+interface Props {
+  value: number;
+}
+const { value } = Astro.props;
+---
+
+<span class="pt-count"
+  ><span class="pt-count-final">{value.toLocaleString("en-US")}</span><span
+    class="pt-count-anim"
+    aria-hidden="true"
+    style={`--pt-total: ${value}`}
+    ><i class="m"></i><i class="kp"></i><i class="k"></i><i class="up"></i><i class="u"></i></span
+  ></span
+>
+
+<style is:global>
+  @property --pt-p {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @property --pt-n {
+    syntax: "<integer>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @counter-style pt-pad3 {
+    system: extends decimal;
+    pad: 3 "0";
+  }
+  @keyframes pt-count {
+    to {
+      --pt-p: 1;
+    }
+  }
+  @keyframes pt-count-show {
+    to {
+      font-size: 1em;
+    }
+  }
+  @keyframes pt-count-hide {
+    to {
+      font-size: 0;
+    }
+  }
+  .pt-count-anim {
+    display: none;
+  }
+  @supports (width: mod(1px, 1px)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .pt-count-final {
+        font-size: 0;
+        animation: pt-count-show 0s 16s forwards;
+      }
+      .pt-count-anim {
+        display: inline;
+        animation:
+          pt-count 16s linear forwards,
+          pt-count-hide 0s 16s forwards;
+        --pt-n: round(down, var(--pt-p) * var(--pt-total), 1);
+        --pt-m: round(down, var(--pt-n) / 1000000, 1);
+        --pt-k: round(down, var(--pt-n) / 1000, 1);
+      }
+      .pt-count-anim i {
+        font-style: normal;
+      }
+      .pt-count-anim .m {
+        counter-reset: pt-m var(--pt-m);
+        font-size: calc(min(1, var(--pt-m)) * 1em);
+      }
+      .pt-count-anim .m::before {
+        content: counter(pt-m) ",";
+      }
+      .pt-count-anim .kp,
+      .pt-count-anim .k {
+        counter-reset: pt-k mod(var(--pt-k), 1000);
+      }
+      .pt-count-anim .kp {
+        font-size: calc(min(1, var(--pt-m)) * 1em);
+      }
+      .pt-count-anim .kp::before {
+        content: counter(pt-k, pt-pad3) ",";
+      }
+      .pt-count-anim .k {
+        font-size: calc((1 - min(1, var(--pt-m))) * min(1, var(--pt-k)) * 1em);
+      }
+      .pt-count-anim .k::before {
+        content: counter(pt-k) ",";
+      }
+      .pt-count-anim .up,
+      .pt-count-anim .u {
+        counter-reset: pt-u mod(var(--pt-n), 1000);
+      }
+      .pt-count-anim .up {
+        font-size: calc(min(1, var(--pt-k)) * 1em);
+      }
+      .pt-count-anim .up::before {
+        content: counter(pt-u, pt-pad3);
+      }
+      .pt-count-anim .u {
+        font-size: calc((1 - min(1, var(--pt-k))) * 1em);
+      }
+      .pt-count-anim .u::before {
+        content: counter(pt-u);
+      }
+    }
+  }
+</style>

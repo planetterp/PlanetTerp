@@ -1,0 +1,10 @@
+---
+// Add Professor/TA in a <dialog> (Dialog.astro), opened by any button with
+// commandfor="add-professor-modal" command="show-modal": the navbar's, and the
+// search page's. Its form posts normally, with no JavaScript (AddProfessorForm).
+import Dialog from "./Dialog.astro";
+import AddProfessorForm from "./reviews/AddProfessorForm.astro";
+---
+<Dialog id="add-professor-modal" title="Add a new Professor/TA" size="xl">
+  <AddProfessorForm />
+</Dialog>

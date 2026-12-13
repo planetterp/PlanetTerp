@@ -1,70 +1,71 @@
 ---
-// Mod-only header for /professor/[slug]: edit, merge, unverify
-import AdminModals from "./AdminModals.astro";
+// Mod-only header for /professor/[slug]: edit, merge, unverify. The edit
+// dialog posts to the moderate action (src/actions) on this page, which shows
+// it again, open, if there are errors.
+import { actions } from "astro:actions";
+import Dialog from "@/components/Dialog.astro";
+import MergeDialog from "./MergeDialog.astro";
 import { queryOne } from "@/lib/db";
+import { mergeDialogId } from "@/lib/admin";
 import { formatDate } from "@/lib/reviews";
 
 interface Props { professor: { id: number; name: string; slug: string; type: string } }
 const { professor } = Astro.props;
 const row = await queryOne<{ created_at: Date }>("SELECT created_at FROM home_professor WHERE id = ?", [professor.id]);
+const mergeId = mergeDialogId(professor);
+const result = Astro.getActionResult(actions.moderate)?.data;
+const shown = result?.dialog === "edit-professor-modal" ? result : null;
+const errors = shown?.errors ?? {};
+const v = shown?.values ?? { name: professor.name, slug: professor.slug, type: professor.type };
+const invalid = (field: string) => `form-control${errors[field] ? " is-invalid" : ""}`;
+const feedback = (field: string) => `font-size: 12px;${errors[field] ? " display: block;" : ""}`;
 ---
 <div class="professor-header">
   <h1 class="d-flex align-items-start">
     <span id="professor-name"><strong>{professor.name}</strong></span>
-    <i class="fas fa-pencil-alt pl-3 pt-2 admin-tool-icon" role="button" title="Edit" data-toggle="modal" data-target="#edit-professor-modal"></i>
-    <i class="fas fa-people-arrows pl-3 pt-2 admin-tool-icon" role="button" title="Merge" data-merge-subject-id={professor.id} data-merge-subject-name={professor.name}></i>
+    <button type="button" class="pt-link-button p-0" title="Edit" commandfor="edit-professor-modal" command="show-modal"><i class="fas fa-pencil-alt pl-3 pt-2 admin-tool-icon"></i></button>
+    <button type="button" class="pt-link-button p-0" title="Merge" commandfor={mergeId} command="show-modal"><i class="fas fa-people-arrows pl-3 pt-2 admin-tool-icon"></i></button>
   </h1>
 </div>
 
-<div class="modal fade" id="edit-professor-modal" tabindex="-1" aria-labelledby="edit-professor-label">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="edit-professor-label">Viewing info for <b>{professor.name}</b>. Click a field to edit its contents then click update to save your changes.</h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true" style="float: left">&times;</span>
-        </button>
-      </div>
-      <form class="modal-body" id="edit-professor-form">
-        <input type="hidden" name="id_" value={professor.id} />
-        <div class="form-row">
-          <div class="form-group col-md-8">
-            <label for="edit_name">Name</label>
-            <input class="form-control" id="edit_name" name="name" value={professor.name} />
-            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="name"></div>
-          </div>
-          <div class="form-group col-md-4">
-            <label for="edit_slug">Slug</label>
-            <input class="form-control" id="edit_slug" name="slug" value={professor.slug} />
-            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="slug"></div>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group col-md-4">
-            <label for="edit_type">Type</label>
-            <select class="select custom-select" id="edit_type" name="type">
-              <option value="professor" selected={professor.type === "professor"}>Professor</option>
-              <option value="TA" selected={professor.type === "TA"}>TA</option>
-            </select>
-            <div class="invalid-feedback text-center" style="font-size: 12px" data-edit-error="type"></div>
-          </div>
-          <div class="form-group col-md-4">
-            <label>Date Created</label>
-            <input class="form-control" disabled value={row ? formatDate(row.created_at) : ""} />
-          </div>
-          <div class="form-group col-md-4">
-            <label>ID</label>
-            <input class="form-control" disabled value={professor.id} />
-          </div>
-        </div>
-        <div class="btn-group mt-3 float-right">
-          <button type="submit" class="btn btn-success" id="update-professor">Update</button>
-          <button type="button" class="btn btn-primary" id="merge-professor" data-merge-subject-id={professor.id} data-merge-subject-name={professor.name}>Merge</button>
-          <button type="button" class="btn btn-danger" data-professor-action="pending" data-professor-id={professor.id}>Unverify</button>
-        </div>
-      </form>
+<Dialog id="edit-professor-modal" bodyForm="edit-professor-form" action={actions.moderate} open={!!shown}>
+  <Fragment slot="title">Viewing info for <b>{professor.name}</b>. Click a field to edit its contents then click update to save your changes.</Fragment>
+  <input type="hidden" name="id_" value={professor.id} />
+  <div class="form-row">
+    <div class="form-group col-md-8">
+      <label for="edit_name">Name</label>
+      <input class={invalid("name")} id="edit_name" name="name" value={v.name} required />
+      <div class="invalid-feedback text-center" style={feedback("name")}>{errors.name}</div>
+    </div>
+    <div class="form-group col-md-4">
+      <label for="edit_slug">Slug</label>
+      <input class={invalid("slug")} id="edit_slug" name="slug" value={v.slug} required />
+      <div class="invalid-feedback text-center" style={feedback("slug")}>{errors.slug}</div>
     </div>
   </div>
-</div>
+  <div class="form-row">
+    <div class="form-group col-md-4">
+      <label for="edit_type">Type</label>
+      <select class={`select custom-select${errors.type ? " is-invalid" : ""}`} id="edit_type" name="type">
+        <option value="professor" selected={v.type === "professor"}>Professor</option>
+        <option value="TA" selected={v.type === "TA"}>TA</option>
+      </select>
+      <div class="invalid-feedback text-center" style={feedback("type")}>{errors.type}</div>
+    </div>
+    <div class="form-group col-md-4">
+      <label>Date Created</label>
+      <input class="form-control" disabled value={row ? formatDate(row.created_at) : ""} />
+    </div>
+    <div class="form-group col-md-4">
+      <label>ID</label>
+      <input class="form-control" disabled value={professor.id} />
+    </div>
+  </div>
+  <div class="btn-group mt-3 float-right">
+    <button type="submit" class="btn btn-success" id="update-professor" name="action_type" value="professor_edit">Update</button>
+    <button type="button" class="btn btn-primary" id="merge-professor" commandfor={mergeId} command="show-modal">Merge</button>
+    <button type="submit" class="btn btn-danger" name="action_type" value="professor_pending" formnovalidate>Unverify</button>
+  </div>
+</Dialog>
 
-<AdminModals />
+<MergeDialog subject={professor} />

@@ -2,7 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import { search } from "@/lib/search";
 
-let term = Astro.url.searchParams.get("query");
+let term = Astro.url.searchParams.get("query")?.trim() ?? null;
 if (term === null) return new Response("Invalid search query.");
 
 const LIMIT = 30;
@@ -26,7 +26,7 @@ if (first?.type === "course" && first.name.toUpperCase() === term.toUpperCase())
       </>
     )}
     <span style="font-size: 22px;" class="align-middle">Professor/TA not found?</span>
-    <button class="btn btn-primary btn-lg" data-toggle="modal" data-target="#add-professor-modal">Add a new Professor/TA</button>
+    <button type="button" class="btn btn-primary btn-lg" commandfor="add-professor-modal" command="show-modal">Add a new Professor/TA</button>
     {results.length === LIMIT && <div style="font-size: 22px;" class="pb-3">For more results, try a more specific query.</div>}
   </div>
 </Layout>

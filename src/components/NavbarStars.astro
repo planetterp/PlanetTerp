@@ -1,0 +1,21 @@
+---
+/**
+ * The dark theme's stars in the navbar, drawn on the server instead of on a
+ * canvas: a new random set on every page (each pixel of the navbar is a star
+ * with probability 0.003). The server doesn't know the screen width, so it
+ * draws for 2560px; the SVG is as wide as the page and clips the rest. One
+ * path of 1px dashes keeps it small.
+ */
+const WIDTH = 2560;
+const HEIGHT = 76; // the navbar's height (#navbar-wrapper)
+let d = "";
+for (let x = 0; x < WIDTH; x++) {
+  for (let y = 0; y < HEIGHT; y++) {
+    if (Math.random() <= 0.003) d += `M${x} ${y}.5h1`;
+  }
+}
+---
+
+<svg id="navbar-canvas" width="100%" height={HEIGHT} aria-hidden="true" focusable="false">
+  <path d={d} stroke="#fff" stroke-width="1" shape-rendering="crispEdges" />
+</svg>

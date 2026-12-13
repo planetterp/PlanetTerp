@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import node from "@astrojs/node";
+import trimCss from "./integrations/trim-css.mjs";
 
 export default defineConfig({
   output: "server",
@@ -19,4 +20,7 @@ export default defineConfig({
     ],
   },
   devToolbar: { enabled: false },
+  // the style sheets: in a build, Bootstrap and Font Awesome cut down to what the
+  // site uses, and all of them served from /_astro/ under hashed names
+  integrations: [trimCss()],
 });
