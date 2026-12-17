@@ -1,5 +1,6 @@
 // GET /sitemap.xml. Every sitemap is paginated at 50,000 URLs and
 // `?p=N` selects page N of each; a page that is empty for any sitemap is a 404.
+import { SITE_URL } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { query, queryOne } from "@/lib/db";
 import { pyInt } from "@/lib/api/params";
@@ -63,7 +64,7 @@ export const GET: APIRoute = async ({ url, rewrite }) => {
   if (page === null || page < 1) return notFound();
 
   // e.g. https://planetterp.com
-  const site = process.env.SITE_URL || import.meta.env.SITE_URL;
+  const site = SITE_URL;
   if (!site) throw new Error("SITE_URL is not set");
 
   const entries: Entry[] = [];

@@ -5,6 +5,7 @@ import { ActionError, defineAction } from "astro:actions";
 import { queryOne } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html";
+import { siteOrigin } from "@/lib/site";
 import type { Status } from "@/lib/reviews";
 import {
   deleteProfessor, editProfessor, findMergeTarget, mergeDialogId, mergeProfessors, reviewHelp,
@@ -47,7 +48,7 @@ export const server = {
         );
         if (!reviewer?.send_review_email) return;
         const statusText = { pending: "Unverified", rejected: "Rejected", verified: "Verified" }[status];
-        const site = process.env.SITE_URL || context.url.origin;
+        const site = siteOrigin(context.url);
         const message =
           `Your review for <a href="${site}/professor/${professor.slug}">${escapeHtml(professor.name)}</a> has been ${statusText.toLowerCase()}.<br />` +
           `<br /> If you would no longer like to receive review verification emails, you can disable them on ` +

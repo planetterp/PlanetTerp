@@ -14,17 +14,13 @@ import net from "node:net";
 import url from "node:url";
 import bcrypt from "bcryptjs";
 import type { AstroCookies } from "astro";
+import { SECRET_KEY, SITE_URL } from "astro:env/server";
 import { execute, query, queryOne } from "./db";
 
 const PBKDF2_ITERATIONS = 260000;
 const SESSION_COOKIE = "pt_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 14; // two weeks
 
-function secretKey(): string {
-  const key = process.env.SECRET_KEY ?? import.meta.env?.SECRET_KEY;
-  if (!key || key.length < 32) throw new Error("SECRET_KEY must be set to at least 32 characters");
-  return key;
-}
 
 // ---------------------------------------------------------------- passwords
 
@@ -126,12 +122,12 @@ export async function setPassword(userId: number, password: string): Promise<str
 // ------------------------------------------------------------------ sessions
 
 const fingerprint = (passwordHash: string) =>
-  crypto.createHmac("sha256", secretKey()).update(`auth-hash:${passwordHash}`).digest("base64url").slice(0, 16);
+  crypto.createHmac("sha256", SECRET_KEY).update(`auth-hash:${passwordHash}`).digest("base64url").slice(0, 16);
 
 const sign = (payload: string) =>
-  crypto.createHmac("sha256", secretKey()).update(`session:${payload}`).digest("base64url");
+  crypto.createHmac("sha256", SECRET_KEY).update(`session:${payload}`).digest("base64url");
 
-const isSecure = () => (process.env.SITE_URL ?? import.meta.env?.SITE_URL ?? "").startsWith("https://");
+const isSecure = () => !!SITE_URL?.startsWith("https://");
 
 export async function login(cookies: AstroCookies, user: Pick<User, "id" | "password">): Promise<void> {
   const expires = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;

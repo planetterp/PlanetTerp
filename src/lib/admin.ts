@@ -1,4 +1,5 @@
 // Moderator actions.
+import { WEBHOOK_URL_HELP } from "astro:env/server";
 import { execute, query, queryOne, transaction } from "./db";
 import type { SessionUser } from "./auth";
 import type { Status } from "./reviews";
@@ -42,7 +43,7 @@ export async function reviewHelp(reviewId: number, adminUrl: string) {
     [reviewId],
   );
   if (!r) return { success: false, error_msg: "Review not found" };
-  if (!(process.env.WEBHOOK_URL_HELP ?? import.meta.env?.WEBHOOK_URL_HELP)) {
+  if (!WEBHOOK_URL_HELP) {
     return { success: true, response: "Didn't send help request because WEBHOOK_URL_HELP is not set" };
   }
   const text = r.content.length <= 1000 ? r.content : `${r.content.slice(0, 1000)}...`;

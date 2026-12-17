@@ -1,5 +1,6 @@
 ---
 import { actions } from "astro:actions";
+import { ADS_ENABLED, ANALYTICS } from "astro:env/server";
 import AddProfessorDialog from "@/components/AddProfessorDialog.astro";
 import NavbarStars from "@/components/NavbarStars.astro";
 // the style sheets' addresses: trimmed and hashed in a build (integrations/trim-css.mjs)
@@ -29,9 +30,6 @@ const {
 } = Astro.props;
 const { user, colorScheme } = Astro.locals;
 const dark = colorScheme === "dark";
-const adsEnabled = (process.env.ADS_ENABLED ?? import.meta.env.ADS_ENABLED) === "true";
-// Google Analytics, unless the deploy turns it off (test sites: ANALYTICS=false)
-const analyticsEnabled = (process.env.ANALYTICS ?? import.meta.env.ANALYTICS) !== "false";
 
 let unverifiedCount = 0;
 if (user?.isMod) {
@@ -55,7 +53,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no" />
     <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico" />
-    {adsEnabled && (
+    {ADS_ENABLED && (
       <script is:inline async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8981508768288124" crossorigin="anonymous"></script>
     )}
 
@@ -72,8 +70,8 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
     <title>{title}</title>
     <meta name="description" content={description} />
 
-    {analyticsEnabled && <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>}
-    {analyticsEnabled && <script is:inline>
+    {ANALYTICS && <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>}
+    {ANALYTICS && <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() { dataLayer.push(arguments); }
       gtag("js", new Date());
