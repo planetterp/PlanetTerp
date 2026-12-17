@@ -146,8 +146,12 @@ export function logout(cookies: AstroCookies): void {
   cookies.delete(SESSION_COOKIE, { path: "/" });
 }
 
+/** The logged-in user, as pages see it (Astro.locals.user): without the
+ * password hash, which only the session check needs. */
+export type SessionUser = Omit<User, "password">;
+
 /** Resolve the logged-in user from the session cookie, if valid. */
-export async function getSessionUser(cookies: AstroCookies): Promise<User | null> {
+export async function getSessionUser(cookies: AstroCookies): Promise<SessionUser | null> {
   const raw = cookies.get(SESSION_COOKIE)?.value;
   if (!raw) return null;
   const parts = raw.split(".");
@@ -158,7 +162,8 @@ export async function getSessionUser(cookies: AstroCookies): Promise<User | null
 
   const user = await getUserById(Number(id));
   if (!user || !user.is_active || !safeEqual(fingerprint(user.password), fp)) return null;
-  return user;
+  const { password: _, ...sessionUser } = user;
+  return sessionUser;
 }
 
 /** Signed value (e.g. for email links). */

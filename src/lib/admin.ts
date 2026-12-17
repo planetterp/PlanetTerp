@@ -1,6 +1,6 @@
 // Moderator actions.
 import { execute, query, queryOne, transaction } from "./db";
-import type { User } from "./auth";
+import type { SessionUser } from "./auth";
 import { sendHelpWebhook } from "./webhook";
 
 export type Status = "verified" | "pending" | "rejected";
@@ -15,7 +15,7 @@ const slugInUse = (slug: string, name: string) =>
 
 export type ReviewNotifier = (review: { userId: number; status: Status; professor: Professor }) => void | Promise<void>;
 
-export async function verifyReview(reviewId: number, status: Status, mod: User, notify?: ReviewNotifier) {
+export async function verifyReview(reviewId: number, status: Status, mod: SessionUser, notify?: ReviewNotifier) {
   const review = await queryOne<{ id: number; user_id: number | null; professor_id: number }>(
     "SELECT id, user_id, professor_id FROM home_review WHERE id = ?",
     [reviewId],
