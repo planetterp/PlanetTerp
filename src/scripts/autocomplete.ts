@@ -10,6 +10,7 @@ type Result = { label: string; result: { url?: string; name?: string; pk?: numbe
 
 const MIN_LENGTH = 3;
 const DELAY_MS = 100;
+let menus = 0;
 
 export function attachAutocomplete(input: HTMLInputElement): void {
   if (input.dataset.autocompleteAttached) return;
@@ -20,9 +21,17 @@ export function attachAutocomplete(input: HTMLInputElement): void {
   const action = input.dataset.autocompleteAction || "fill";
 
   const menu = document.createElement("ul");
+  menu.id = `autocomplete-${++menus}`;
   menu.className = "ui-autocomplete ui-front ui-menu";
   menu.setAttribute("role", "listbox");
   menu.style.display = "none";
+  // an ARIA combobox, so screen readers announce the suggestions and the
+  // highlighted one while focus stays in the input
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-controls", menu.id);
+  input.setAttribute("aria-expanded", "false");
+  menu.setAttribute("aria-label", "Suggestions");
   // in a modal <dialog> (the browser's top layer), the menu has to be inside it
   // to show above it; it's then placed against the viewport
   const dialog = input.closest("dialog");
@@ -44,14 +53,18 @@ export function attachAutocomplete(input: HTMLInputElement): void {
   const close = () => {
     menu.style.display = "none";
     active = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
   };
 
   const render = () => {
     menu.replaceChildren(
       ...results.map((r, i) => {
         const li = document.createElement("li");
+        li.id = `${menu.id}-${i}`;
         li.className = "ui-menu-item";
         li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(i === active));
         const div = document.createElement("div");
         div.className = "ui-menu-item-wrapper" + (i === active ? " ui-state-active" : "");
         div.textContent = r.label;
@@ -70,6 +83,9 @@ export function attachAutocomplete(input: HTMLInputElement): void {
     if (results.length) {
       position();
       menu.style.display = "block";
+      input.setAttribute("aria-expanded", "true");
+      if (active >= 0) input.setAttribute("aria-activedescendant", `${menu.id}-${active}`);
+      else input.removeAttribute("aria-activedescendant");
     } else {
       close();
     }
