@@ -1,27 +1,33 @@
 import { query } from "./db";
+import { escapeHtml } from "./html";
 
-export const COURSE_CODE_REGEX = /[A-Za-z]{4}[0-9]{3,6}/g;
+const COURSE_CODE_REGEX = /[A-Za-z]{4}[0-9]{3,6}/g;
 
-export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[c]!);
+/**
+ * Link every course code in each of `htmls` that names a recent course, with
+ * one query for all of them. The strings are HTML: escape text first.
+ */
+export async function linkCourseCodes(htmls: string[]): Promise<string[]> {
+  const codes = new Set(htmls.flatMap((html) => html.match(COURSE_CODE_REGEX) ?? []));
+  if (!codes.size) return htmls;
+  const known = new Set(
+    (await query<{ name: string }>("SELECT name FROM home_course WHERE is_recent = 1 AND name IN (?)", [[...codes]]))
+      .map((r) => r.name),
+  );
+  return htmls.map((html) => {
+    for (const code of new Set(html.match(COURSE_CODE_REGEX) ?? [])) {
+      if (known.has(code)) html = html.replaceAll(code, `<a href="/course/${code}">${code}</a>`);
+    }
+    return html;
+  });
 }
 
 /**
- * Escape `text` and link every course code in it that names a recent course
- * (Review#get_content_with_course_links and the course description linker).
- * Pass `escape: false` for trusted HTML (course descriptions are rendered unescaped).
+ * Escape `text` and link the course codes in it. Pass `escape: false` for
+ * trusted HTML (course descriptions are rendered unescaped).
  */
 export async function linkCourses(text: string, { escape = true } = {}): Promise<string> {
-  let html = escape ? escapeHtml(text) : text;
-  const codes = [...new Set(html.match(COURSE_CODE_REGEX) ?? [])];
-  if (!codes.length) return html;
-  const rows = await query<{ name: string }>(
-    "SELECT name FROM home_course WHERE is_recent = 1 AND name IN (?)",
-    [codes],
-  );
-  for (const { name } of rows) {
-    html = html.replaceAll(name, `<a href="/course/${name}">${name}</a>`);
-  }
+  const [html] = await linkCourseCodes([escape ? escapeHtml(text) : text]);
   return html;
 }
 

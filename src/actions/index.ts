@@ -4,10 +4,11 @@
 import { ActionError, defineAction } from "astro:actions";
 import { queryOne } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { escapeHtml } from "@/lib/text";
+import { escapeHtml } from "@/lib/html";
+import type { Status } from "@/lib/reviews";
 import {
   deleteProfessor, editProfessor, findMergeTarget, mergeDialogId, mergeProfessors, reviewHelp,
-  setProfessorSlug, verifyProfessor, verifyReview, type ReviewNotifier, type Status,
+  setProfessorSlug, verifyProfessor, verifyReview, type ReviewNotifier,
 } from "@/lib/admin";
 
 /** What the page shows after a moderator form. */

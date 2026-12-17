@@ -1,9 +1,8 @@
 // Moderator actions.
 import { execute, query, queryOne, transaction } from "./db";
 import type { SessionUser } from "./auth";
+import type { Status } from "./reviews";
 import { sendHelpWebhook } from "./webhook";
-
-export type Status = "verified" | "pending" | "rejected";
 
 type Professor = { id: number; name: string; slug: string | null; type: string; status: Status; created_at: Date };
 const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);

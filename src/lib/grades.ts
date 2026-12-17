@@ -1,4 +1,4 @@
-import { cached } from "./cache";
+import { cached, WEEK } from "./cache";
 import { query, queryOne } from "./db";
 import { PF_SEMESTERS, RECENT_GRADE_SEMESTER } from "./semester";
 
@@ -79,8 +79,6 @@ export type GradeFilter = {
 };
 
 // Grade data only changes when grades are imported, so it's cached for a week.
-const WEEK = 60 * 60 * 24 * 7;
-
 /** Grade totals for any filter combination. Cached for a week. */
 const gradeTotals = cached(async (
   professor: string | null,

@@ -1,10 +1,8 @@
 // The home page's counts, cached for a week.
 // Defined here rather than in index.astro, because a page's frontmatter runs on
 // every request, so a cache created there would start empty each time.
-import { cached } from "./cache";
+import { cached, WEEK } from "./cache";
 import { queryOne } from "./db";
-
-const WEEK = 60 * 60 * 24 * 7;
 
 /** Course, professor, review and grade counts. */
 export const homeCounts = cached(

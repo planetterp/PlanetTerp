@@ -1,4 +1,5 @@
 // Validation for the review and add-professor forms.
+import { formString } from "./auth";
 import { queryOne } from "./db";
 import { REVIEW_GRADES } from "./reviews";
 
@@ -21,11 +22,6 @@ const COURSE_NOT_FOUND =
 const INVALID_GRADE =
   "Invalid grade entered. Please copy your review, refresh the page, and try again. If the error persists, please email us at admin@planetterp.com";
 
-// strip leading/trailing whitespace
-const str = (f: FormData, k: string) => {
-  const v = f.get(k);
-  return typeof v === "string" ? v.trim() : "";
-};
 const blank = (s: string) => s.trim() === "";
 
 async function courseId(name: string): Promise<number | null> {
@@ -36,16 +32,16 @@ async function courseId(name: string): Promise<number | null> {
 type Common = { content: string; rating: number; grade: string | null; anonymous: boolean };
 
 function validateCommon(form: FormData, errors: FieldErrors): Common {
-  const grade = str(form, "grade");
+  const grade = formString(form, "grade");
   if (grade && !(REVIEW_GRADES as readonly string[]).includes(grade)) errors.grade = INVALID_GRADE;
 
-  const ratingRaw = str(form, "rating");
+  const ratingRaw = formString(form, "rating");
   const rating = Number(ratingRaw);
   if (blank(ratingRaw)) errors.rating = "You must rate the instructor";
   else if (!Number.isInteger(rating)) errors.rating = "Enter a whole number.";
   else if (rating < 1 || rating > 5) errors.rating = "The rating must be between 1 and 5";
 
-  const content = str(form, "content");
+  const content = formString(form, "content");
   if (content.length > 10000) errors.content = `Ensure this value has at most 10000 characters (it has ${content.length}).`;
   else if (blank(content)) errors.content = "You must write a review";
 
@@ -57,8 +53,8 @@ export async function validateReviewForm(form: FormData) {
   const errors: FieldErrors = {};
   const common = validateCommon(form, errors);
 
-  const course = str(form, "course");
-  const other = str(form, "other_course");
+  const course = formString(form, "course");
+  const other = formString(form, "other_course");
   let courseName: string | null = null;
   if (course === "other") {
     if (blank(other)) errors.other_course = "Please specify a course or select one from the dropdown above";
@@ -80,14 +76,14 @@ export async function validateAddForm(form: FormData) {
   const errors: FieldErrors = {};
   const common = validateCommon(form, errors);
 
-  const name = str(form, "name");
+  const name = formString(form, "name");
   if (blank(name)) errors.name = "You must specify the instructor's name";
 
-  const type = str(form, "type_");
+  const type = formString(form, "type_");
   if (blank(type)) errors.type_ = "You must specify the instructor's type";
   else if (type !== "professor" && type !== "TA") errors.type_ = `Select a valid choice. ${type} is not one of the available choices.`;
 
-  const course = str(form, "course");
+  const course = formString(form, "course");
   let cId: number | null = null;
   if (course) {
     cId = await courseId(course);
