@@ -103,7 +103,7 @@ const site = Astro.url.origin;
             <input type="hidden" name="last_course" value={courseFound ? course : ""} />
             <div id="div_id_course" class="form-group row justify-content-center mb-0">
               <div class="col-md-5">
-                <input type="text" name="course" class={`autocomplete textinput textInput form-control${courseError ? " is-invalid" : ""}`} placeholder="Search for a course..." id="course-search" aria-label="Course" data-autocomplete="course" value={course} required />
+                <input type="text" name="course" class={`autocomplete textinput textInput form-control${courseError ? " is-invalid" : ""}`} placeholder="Search for a course..." id="course-search" aria-label="Course" aria-invalid={courseError ? "true" : undefined} aria-describedby={courseError ? "course_errors" : undefined} data-autocomplete="course" value={course} required />
               </div>
             </div>
             <div id="course_errors" class={`invalid-feedback lookup-error${courseError ? " d-block" : ""}`} style="font-size: 13px">{courseError}</div>
@@ -142,7 +142,7 @@ const site = Astro.url.origin;
           <form class="justify-content-right" id="professor-lookup-form" action="/grades" autocomplete="off">
             <div id="div_id_professor" class="form-group row justify-content-center mb-0">
               <div class="col-md-5">
-                <input type="text" name="professor" class={`autocomplete textinput textInput form-control${professorError ? " is-invalid" : ""}`} placeholder="Search for a professor..." id="professor-search" aria-label="Professor" data-autocomplete="professor" value={professor} required />
+                <input type="text" name="professor" class={`autocomplete textinput textInput form-control${professorError ? " is-invalid" : ""}`} placeholder="Search for a professor..." id="professor-search" aria-label="Professor" aria-invalid={professorError ? "true" : undefined} aria-describedby={professorError ? "professor_errors" : undefined} data-autocomplete="professor" value={professor} required />
               </div>
             </div>
             <div id="professor_errors" class={`invalid-feedback lookup-error${professorError ? " d-block" : ""}`} style="font-size: 13px">{professorError}</div>

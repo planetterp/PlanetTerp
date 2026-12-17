@@ -57,7 +57,7 @@ const truncate = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}...` : s);
       <form action="/search" class="text-center">
         <label for="main-search" style="font-size: 1.75rem; font-weight: 500;">Search for a course, professor, or teaching assistant</label>
         <div class="input-group pt-typing-box">
-          <input type="search" id="main-search" name="query" required class="form-control form-control-lg" placeholder="Search..." data-autocomplete="professor,course" data-autocomplete-action="navigate" />
+          <input type="search" id="main-search" name="query" required class="form-control form-control-lg" placeholder="Search..." aria-label="Search for a course, professor, or teaching assistant" data-autocomplete="professor,course" data-autocomplete-action="navigate" />
           <TypingPlaceholder />
           <div class="input-group-append">
             <button type="submit" class="btn btn-primary">Search</button>

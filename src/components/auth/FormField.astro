@@ -37,6 +37,8 @@ const {
 } = Astro.props;
 const hintId = `hint_${id}`;
 const errorId = `${id}_errors`;
+// screen readers read the help, then the error, with the field
+const describedBy = [help && hintId, error && errorId].filter(Boolean).join(" ") || undefined;
 ---
 <div id={`div_${id}`} class:list={["form-group", wrapperClass]}>
   {label && (
@@ -59,7 +61,8 @@ const errorId = `${id}_errors`;
       required={required}
       disabled={disabled}
       autocomplete={autocomplete}
-      aria-describedby={help ? hintId : undefined}
+      aria-describedby={describedBy}
+      aria-invalid={error ? "true" : undefined}
     />
     {help && <small id={hintId} class="form-text text-muted">{help}</small>}
   </div>

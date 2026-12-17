@@ -19,6 +19,8 @@ const errors = shown?.errors ?? {};
 const v = shown?.values ?? { name: professor.name, slug: professor.slug, type: professor.type };
 const invalid = (field: string) => `form-control${errors[field] ? " is-invalid" : ""}`;
 const feedback = (field: string) => `font-size: 12px;${errors[field] ? " display: block;" : ""}`;
+// an invalid field points at its error, for screen readers
+const describe = (field: string) => (errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": `edit_${field}_errors` } : {});
 ---
 <div class="professor-header">
   <h1 class="d-flex align-items-start">
@@ -34,31 +36,31 @@ const feedback = (field: string) => `font-size: 12px;${errors[field] ? " display
   <div class="form-row">
     <div class="form-group col-md-8">
       <label for="edit_name">Name</label>
-      <input class={invalid("name")} id="edit_name" name="name" value={v.name} required />
-      <div class="invalid-feedback text-center" style={feedback("name")}>{errors.name}</div>
+      <input class={invalid("name")} id="edit_name" name="name" value={v.name} required {...describe("name")} />
+      <div id="edit_name_errors" class="invalid-feedback text-center" style={feedback("name")}>{errors.name}</div>
     </div>
     <div class="form-group col-md-4">
       <label for="edit_slug">Slug</label>
-      <input class={invalid("slug")} id="edit_slug" name="slug" value={v.slug} required />
-      <div class="invalid-feedback text-center" style={feedback("slug")}>{errors.slug}</div>
+      <input class={invalid("slug")} id="edit_slug" name="slug" value={v.slug} required {...describe("slug")} />
+      <div id="edit_slug_errors" class="invalid-feedback text-center" style={feedback("slug")}>{errors.slug}</div>
     </div>
   </div>
   <div class="form-row">
     <div class="form-group col-md-4">
       <label for="edit_type">Type</label>
-      <select class={`select custom-select${errors.type ? " is-invalid" : ""}`} id="edit_type" name="type">
+      <select class={`select custom-select${errors.type ? " is-invalid" : ""}`} id="edit_type" name="type" {...describe("type")}>
         <option value="professor" selected={v.type === "professor"}>Professor</option>
         <option value="TA" selected={v.type === "TA"}>TA</option>
       </select>
-      <div class="invalid-feedback text-center" style={feedback("type")}>{errors.type}</div>
+      <div id="edit_type_errors" class="invalid-feedback text-center" style={feedback("type")}>{errors.type}</div>
     </div>
     <div class="form-group col-md-4">
-      <label>Date Created</label>
-      <input class="form-control" disabled value={row ? formatDate(row.created_at) : ""} />
+      <label for="edit_created">Date Created</label>
+      <input class="form-control" id="edit_created" disabled value={row ? formatDate(row.created_at) : ""} />
     </div>
     <div class="form-group col-md-4">
-      <label>ID</label>
-      <input class="form-control" disabled value={professor.id} />
+      <label for="edit_id">ID</label>
+      <input class="form-control" id="edit_id" disabled value={professor.id} />
     </div>
   </div>
   <div class="btn-group mt-3 float-right">

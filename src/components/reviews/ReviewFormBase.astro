@@ -8,7 +8,7 @@
 import StarRating from "@/components/reviews/StarRating.astro";
 import FieldError from "@/components/reviews/FieldError.astro";
 import { REVIEW_GRADES } from "@/lib/reviews";
-import { invalidClass, type FieldErrors } from "@/lib/review-form";
+import { errorAttrs, invalidClass, type FieldErrors } from "@/lib/review-form";
 
 interface Props {
   /** "review" or "add": the end of every id */
@@ -37,14 +37,14 @@ const user = Astro.locals.user;
     <div id={`review-left-wrapper-${form}`} class="no_select review-left-wrapper">
       <slot />
       <div class="form-group">
-        <select name="grade" id={`id_grade_${form}`} class={invalidClass(errors, "grade", "select custom-select")} aria-label="Expected grade">
+        <select name="grade" id={`id_grade_${form}`} class={invalidClass(errors, "grade", "select custom-select")} aria-label="Expected grade" {...errorAttrs(form, errors, "grade")}>
           <option value="" selected={!v.grade}>Expected Grade</option>
           {REVIEW_GRADES.map((g) => <option value={g} selected={v.grade === g}>{g}</option>)}
         </select>
       </div>
       <FieldError form={form} field="grade" errors={errors} />
       <div>
-        <StarRating id={`rateYo_${form}`} value={Number(v.rating) || 0} invalid={!!errors.rating} />
+        <StarRating id={`rateYo_${form}`} value={Number(v.rating) || 0} invalid={!!errors.rating} {...errorAttrs(form, errors, "rating")} />
       </div>
       <FieldError form={form} field="rating" errors={errors} />
       <div class="form-group">
@@ -53,7 +53,7 @@ const user = Astro.locals.user;
     </div>
     <div id={`review-right-wrapper-${form}`} class="review-right-wrapper">
       <div class="form-group mb-0">
-        <textarea name="content" required cols="40" rows="10" maxlength="10000" id={`id_content_${form}`} placeholder="Please keep the review relevant to the instructor's teaching..." style={user ? `height: ${contentHeight.user}; margin: auto; border-bottom-left-radius: 0rem;` : `height: ${contentHeight.guest};`} class={invalidClass(errors, "content", "textarea form-control")} aria-label="Review">{v.content}</textarea>
+        <textarea name="content" required cols="40" rows="10" maxlength="10000" id={`id_content_${form}`} placeholder="Please keep the review relevant to the instructor's teaching..." style={user ? `height: ${contentHeight.user}; margin: auto; border-bottom-left-radius: 0rem;` : `height: ${contentHeight.guest};`} class={invalidClass(errors, "content", "textarea form-control")} aria-label="Review" {...errorAttrs(form, errors, "content")}>{v.content}</textarea>
       </div>
       {user && (
         <div class="anonymous-checkbox">

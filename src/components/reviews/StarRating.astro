@@ -8,8 +8,11 @@ interface Props {
   value?: number;
   /** the server said the rating is missing or wrong */
   invalid?: boolean;
+  /** the error message's id, when there is one */
+  "aria-describedby"?: string;
+  "aria-invalid"?: "true";
 }
-const { id, value = 0, invalid = false } = Astro.props;
+const { id, value = 0, invalid = false, "aria-describedby": describedBy, "aria-invalid": ariaInvalid } = Astro.props;
 const STAR = "256.814,12.705 317.205,198.566 512.631,198.566 354.529,313.435 414.918,499.295 256.814,384.427 98.713,499.295 159.102,313.435 1.001,198.566 196.426,198.566";
 ---
 <div id={id} class={`rateYo jq-ry-container p-0 pt-stars${invalid ? " pt-stars-invalid" : ""}`}>
@@ -21,7 +24,7 @@ const STAR = "256.814,12.705 317.205,198.566 512.631,198.566 354.529,313.435 414
         ))}
       </div>
     ))}
-    <div class="pt-star-inputs" role="radiogroup" aria-label="Rating">
+    <div class="pt-star-inputs" role="radiogroup" aria-label="Rating" aria-describedby={describedBy} aria-invalid={ariaInvalid}>
       {[1, 2, 3, 4, 5].map((n) => (
         <label><input type="radio" name="rating" value={n} checked={value === n} required aria-label={`${n} star${n > 1 ? "s" : ""}`} /></label>
       ))}

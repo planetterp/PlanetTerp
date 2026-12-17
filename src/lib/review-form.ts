@@ -7,6 +7,11 @@ export type FieldErrors = Record<string, string>;
 /** The id of a field's error message in one review form ("review" or "add"). */
 export const fieldErrorId = (form: string, field: string) => `${field}_errors_${form}`;
 
+/** For a field with an error: marks it invalid and points it at its error
+ * message, so screen readers read the error with the field. */
+export const errorAttrs = (form: string, errors: FieldErrors, field: string) =>
+  errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": fieldErrorId(form, field) } : {};
+
 /** A field's classes, plus Bootstrap's is-invalid when it has an error. */
 export const invalidClass = (errors: FieldErrors, field: string, base: string) =>
   errors[field] ? `${base} is-invalid` : base;

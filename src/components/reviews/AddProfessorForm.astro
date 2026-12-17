@@ -4,7 +4,7 @@
 // shows this form again with the errors and what was typed.
 import ReviewFormBase from "@/components/reviews/ReviewFormBase.astro";
 import FieldError from "@/components/reviews/FieldError.astro";
-import { invalidClass } from "@/lib/review-form";
+import { errorAttrs, invalidClass } from "@/lib/review-form";
 
 interface Props {
   /** after a failed post: one message per field, and what was typed */
@@ -15,10 +15,10 @@ const { errors = {}, values: v = {} } = Astro.props;
 ---
 <ReviewFormBase form="add" action="/add_professor" errors={errors} values={v} contentHeight={{ user: "15.8rem", guest: "18rem" }}>
   <div class="form-group">
-    <input type="text" name="name" placeholder="Instructor Name" required class={invalidClass(errors, "name", "textinput textInput form-control")} id="id_name_add" value={v.name} />
+    <input type="text" name="name" placeholder="Instructor Name" required class={invalidClass(errors, "name", "textinput textInput form-control")} id="id_name_add" value={v.name} aria-label="Instructor name" {...errorAttrs("add", errors, "name")} />
   </div>
   <FieldError form="add" field="name" errors={errors} />
-  <div class="form-group">
+  <div class="form-group" role="radiogroup" aria-label="Instructor type" {...errorAttrs("add", errors, "type_")}>
     <div class="custom-control custom-radio custom-control-inline">
       <input type="radio" class={invalidClass(errors, "type_", "custom-control-input")} name="type_" value="professor" id="id_type_professor_add" required checked={v.type_ === "professor"} />
       <label class="custom-control-label" for="id_type_professor_add">Professor</label>
@@ -30,7 +30,7 @@ const { errors = {}, values: v = {} } = Astro.props;
   </div>
   <FieldError form="add" field="type_" errors={errors} />
   <div class="form-group">
-    <input type="text" name="course" placeholder="Course" id="id_course_add" class={invalidClass(errors, "course", "textinput textInput form-control")} value={v.course} />
+    <input type="text" name="course" placeholder="Course" id="id_course_add" class={invalidClass(errors, "course", "textinput textInput form-control")} value={v.course} aria-label="Course" {...errorAttrs("add", errors, "course")} />
   </div>
   <FieldError form="add" field="course" errors={errors} />
 </ReviewFormBase>

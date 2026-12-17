@@ -5,7 +5,7 @@
 // "Other" in the course list shows a box to type the course (CSS :has).
 import ReviewFormBase from "@/components/reviews/ReviewFormBase.astro";
 import FieldError from "@/components/reviews/FieldError.astro";
-import { invalidClass } from "@/lib/review-form";
+import { errorAttrs, invalidClass } from "@/lib/review-form";
 
 interface Props {
   action: string;
@@ -19,7 +19,7 @@ const { action, courses, errors = {}, values: v = {} } = Astro.props;
 ---
 <ReviewFormBase form="review" class="pt-review-form" action={action} errors={errors} values={v} contentHeight={{ user: "10.5rem", guest: "12.9rem" }}>
   <div class="form-group">
-    <select name="course" id="id_course_review" class={invalidClass(errors, "course", "select custom-select")} aria-label="Course">
+    <select name="course" id="id_course_review" class={invalidClass(errors, "course", "select custom-select")} aria-label="Course" {...errorAttrs("review", errors, "course")}>
       <option value="" selected={!v.course}>Course</option>
       {courses.map((c) => <option value={c} selected={v.course === c}>{c}</option>)}
       <option value="other" selected={v.course === "other"}>Other</option>
@@ -28,7 +28,7 @@ const { action, courses, errors = {}, values: v = {} } = Astro.props;
   <FieldError form="review" field="course" errors={errors} />
   <div class="mb-3 pt-other-course">
     <div class="form-group">
-      <input type="text" name="other_course" placeholder="Enter a course..." class={invalidClass(errors, "other_course", "textinput textInput form-control")} id="id_other_course_review" value={v.other_course} data-autocomplete="course" aria-label="Other course" />
+      <input type="text" name="other_course" placeholder="Enter a course..." class={invalidClass(errors, "other_course", "textinput textInput form-control")} id="id_other_course_review" value={v.other_course} data-autocomplete="course" aria-label="Other course" {...errorAttrs("review", errors, "other_course")} />
     </div>
     <FieldError form="review" field="other_course" errors={errors} />
   </div>
