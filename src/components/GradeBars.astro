@@ -3,6 +3,8 @@
 // other), each a stack of up to three bars (the - grade, the flat grade, the +
 // grade) with heights in % of the top tick. Hovering or focusing a bar shows
 // its share. It is laid out like the Chart.js graph the site used to draw.
+// Screen readers get each bar as an image named with its grade and share,
+// read in order; the drawn labels and tooltips are hidden from them.
 import type { GradeData } from "@/lib/grades";
 
 interface Props {
@@ -40,7 +42,7 @@ const pct = (n: number) => `${(n / top) * 100}%`;
     <li><span class="pt-swatch pt-minus"></span>-</li>
   </ul>
   <div class="pt-grade-bars-body">
-    <span class="pt-grade-bars-ylabel">% of students</span>
+    <span class="pt-grade-bars-ylabel" aria-hidden="true">% of students</span>
     <ol class="pt-grade-bars-axis" aria-hidden="true">
       {ticks.map((t) => <li>{t}</li>)}
     </ol>
@@ -49,12 +51,12 @@ const pct = (n: number) => `${(n / top) * 100}%`;
         <div class="pt-grade-bars-column">
           <div class="pt-grade-bars-area"><div class="pt-grade-bars-stack">
             {parts.filter((p) => p.value > 0).map((p) => (
-              <div class={`pt-bar pt-${p.kind}`} style={`height: ${pct(p.value)}`} tabindex="0">
-                <span class="pt-bar-tip" role="tooltip"><strong>{LABELS[i]}{p.suffix}</strong><span class="pt-bar-tip-box"></span>{p.suffix && `${p.suffix}: `}{p.value}</span>
+              <div class={`pt-bar pt-${p.kind}`} style={`height: ${pct(p.value)}`} tabindex="0" role="img" aria-label={`${LABELS[i]}${p.suffix}: ${p.value}%`}>
+                <span class="pt-bar-tip" aria-hidden="true"><strong>{LABELS[i]}{p.suffix}</strong><span class="pt-bar-tip-box"></span>{p.suffix && `${p.suffix}: `}{p.value}</span>
               </div>
             ))}
           </div></div>
-          <span class="pt-grade-bars-label">{LABELS[i]}</span>
+          <span class="pt-grade-bars-label" aria-hidden="true">{LABELS[i]}</span>
         </div>
       ))}
     </div>
