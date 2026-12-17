@@ -7,7 +7,6 @@ import FormField from "@/components/auth/FormField.astro";
 import { execute, queryOne } from "@/lib/db";
 import { EMAIL_INVALID, formString, isValidEmail, maxLengthError, normalizeEmail } from "@/lib/auth";
 import { getReviews } from "@/lib/reviews";
-import { escapeHtml } from "@/lib/text";
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect("/login");
@@ -49,7 +48,6 @@ if (Astro.request.method === "POST") {
     }
   }
   if (emailError) {
-    emailError = escapeHtml(emailError);
     emailValue = newEmail;
     Astro.response.status = 422;
   } else {

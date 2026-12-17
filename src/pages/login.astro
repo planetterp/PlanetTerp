@@ -5,7 +5,6 @@ import LoginPage from "@/components/auth/LoginPage.astro";
 import {
   authenticate, formString, login, passwordFormError, passwordModelError,
 } from "@/lib/auth";
-import { escapeHtml } from "@/lib/text";
 
 let sent: { errors: Record<string, string>; username: string } | undefined;
 
@@ -35,7 +34,6 @@ if (Astro.request.method === "POST") {
     await login(Astro.cookies, user);
     return Astro.redirect("/profile", 303);
   }
-  for (const k in errors) errors[k] = escapeHtml(errors[k]);
   sent = { errors, username };
   Astro.response.status = 422;
 } else if (Astro.locals.user) {

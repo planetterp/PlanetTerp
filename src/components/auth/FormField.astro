@@ -1,8 +1,10 @@
 ---
 // A text input with the live site's form markup (form-group wrapper, label
 // with * when required, field_class div, help text), followed by a
-// "<id>_errors" div holding the server's error, if any. Every id comes from
-// the input's, so one page can have two fields with the same name.
+// "<id>_errors" div holding the server's error, if any: `error` as text, or,
+// when it has markup, the "error" slot in its place (`error` still marks
+// the field invalid). Every id comes from the
+// input's, so one page can have two fields with the same name.
 interface Props {
   name: string;
   id?: string;
@@ -27,7 +29,7 @@ interface Props {
   inputClass?: string;
   /** extra classes on the error div */
   errorClass?: string;
-  /** server-side error (escaped HTML) */
+  /** server-side error, as plain text */
   error?: string;
 }
 const {
@@ -37,8 +39,12 @@ const {
 } = Astro.props;
 const hintId = `hint_${id}`;
 const errorId = `${id}_errors`;
+const invalid = !!error;
+// the slot counts as given even when its content is a false condition, so
+// look at what it renders. It's rendered by Astro, so already escaped
+const errorMarkup = Astro.slots.has("error") ? (await Astro.slots.render("error")).trim() : "";
 // screen readers read the help, then the error, with the field
-const describedBy = [help && hintId, error && errorId].filter(Boolean).join(" ") || undefined;
+const describedBy = [help && hintId, invalid && errorId].filter(Boolean).join(" ") || undefined;
 ---
 <div id={`div_${id}`} class:list={["form-group", wrapperClass]}>
   {label && (
@@ -57,14 +63,14 @@ const describedBy = [help && hintId, error && errorId].filter(Boolean).join(" ")
       placeholder={placeholder}
       value={value ?? undefined}
       id={id}
-      class:list={[inputClass, "form-control", { "is-invalid": !!error }]}
+      class:list={[inputClass, "form-control", { "is-invalid": invalid }]}
       required={required}
       disabled={disabled}
       autocomplete={autocomplete}
       aria-describedby={describedBy}
-      aria-invalid={error ? "true" : undefined}
+      aria-invalid={invalid ? "true" : undefined}
     />
     {help && <small id={hintId} class="form-text text-muted">{help}</small>}
   </div>
 </div>
-<div id={errorId} class:list={["invalid-feedback", errorClass, { "d-block": !!error }]} style="font-size: 15px" set:html={error ?? ""} />
+<div id={errorId} class:list={["invalid-feedback", errorClass, { "d-block": invalid }]} style="font-size: 15px">{errorMarkup ? <Fragment set:html={errorMarkup} /> : error}</div>
