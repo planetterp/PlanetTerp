@@ -4,6 +4,13 @@ import { REVIEW_GRADES } from "./reviews";
 
 export type FieldErrors = Record<string, string>;
 
+/** The id of a field's error message in one review form ("review" or "add"). */
+export const fieldErrorId = (form: string, field: string) => `${field}_errors_${form}`;
+
+/** A field's classes, plus Bootstrap's is-invalid when it has an error. */
+export const invalidClass = (errors: FieldErrors, field: string, base: string) =>
+  errors[field] ? `${base} is-invalid` : base;
+
 const COURSE_NOT_FOUND =
   "The course you specified is not in our database. If you think it should be, please email us at admin@planetterp.com.";
 const INVALID_GRADE =

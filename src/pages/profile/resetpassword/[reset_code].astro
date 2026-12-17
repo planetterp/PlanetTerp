@@ -46,7 +46,7 @@ if (Astro.request.method === "POST") {
     <h2>Reset Password</h2>
     <div id="reset-password-form-container">
       <form class="w-50" id="reset-password-form" method="post">
-        <FormField name="password" type="password" placeholder="Enter your new password..." required minlength={8} maxlength={128} autocomplete="new-password" wrapperClass="mb-0" errorId="password_response" error={error ? escapeHtml(error) : undefined} />
+        <FormField name="password" type="password" placeholder="Enter your new password..." required minlength={8} maxlength={128} autocomplete="new-password" wrapperClass="mb-0" error={error ? escapeHtml(error) : undefined} />
         <button type="submit" class="btn btn-primary btn-primary mt-3" id="submit-id-submit">Reset Password</button>
       </form>
     </div>

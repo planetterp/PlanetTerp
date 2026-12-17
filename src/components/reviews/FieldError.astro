@@ -1,0 +1,15 @@
+---
+// A review form field's server error, under the field. Hidden when there's
+// none. Its id is fieldErrorId(form, field), which the field can point at.
+import { fieldErrorId } from "@/lib/review-form";
+
+interface Props {
+  /** the form's id suffix, e.g. "review" or "add" */
+  form: string;
+  field: string;
+  errors: Record<string, string>;
+}
+const { form, field, errors } = Astro.props;
+const error = errors[field];
+---
+<div id={fieldErrorId(form, field)} class="invalid-feedback text-center mb-3" style={`font-size: 15px;${error ? " display: block;" : ""}`}>{error}</div>

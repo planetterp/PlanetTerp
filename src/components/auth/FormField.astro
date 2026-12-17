@@ -1,7 +1,8 @@
 ---
 // A text input with the live site's form markup (form-group wrapper, label
 // with * when required, field_class div, help text), followed by a
-// "<name>_errors" div holding the server's error, if any.
+// "<id>_errors" div holding the server's error, if any. Every id comes from
+// the input's, so one page can have two fields with the same name.
 interface Props {
   name: string;
   id?: string;
@@ -26,8 +27,6 @@ interface Props {
   inputClass?: string;
   /** extra classes on the error div */
   errorClass?: string;
-  /** id of the error div; defaults to "<name>_errors" */
-  errorId?: string;
   /** server-side error (escaped HTML) */
   error?: string;
 }
@@ -35,10 +34,11 @@ const {
   name, id = `id_${name}`, label, type = "text", placeholder, value, required = false, disabled = false,
   help, autocomplete, maxlength, minlength, pattern, title, wrapperClass, labelClass, fieldClass, errorClass, error,
   inputClass = type === "email" ? "emailinput" : "textinput textInput",
-  errorId = `${name}_errors`,
 } = Astro.props;
+const hintId = `hint_${id}`;
+const errorId = `${id}_errors`;
 ---
-<div id={`div_id_${name}`} class:list={["form-group", wrapperClass]}>
+<div id={`div_${id}`} class:list={["form-group", wrapperClass]}>
   {label && (
     <label for={id} class:list={[labelClass, { requiredField: required }]}>
       {label}{required && <span class="asteriskField">*</span>}
@@ -59,9 +59,9 @@ const {
       required={required}
       disabled={disabled}
       autocomplete={autocomplete}
-      aria-describedby={help ? `hint_id_${name}` : undefined}
+      aria-describedby={help ? hintId : undefined}
     />
-    {help && <small id={`hint_id_${name}`} class="form-text text-muted">{help}</small>}
+    {help && <small id={hintId} class="form-text text-muted">{help}</small>}
   </div>
 </div>
 <div id={errorId} class:list={["invalid-feedback", errorClass, { "d-block": !!error }]} style="font-size: 15px" set:html={error ?? ""} />

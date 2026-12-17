@@ -38,7 +38,7 @@ const { login, register, reset } = Astro.props;
 
         <Dialog id="password-reset-modal" title="Reset Password" open={!!reset}>
           <form id="reset-password-form" method="post" action="/forgot_password">
-            <FormField name="email" type="email" placeholder="Email" required maxlength={320} autocomplete="email" wrapperClass="mb-0" errorId="email_errors" help="Enter your email for instructions on how to reset your password" value={reset?.email} error={reset?.error} />
+            <FormField name="email" type="email" placeholder="Email" required maxlength={320} autocomplete="email" wrapperClass="mb-0" help="Enter your email for instructions on how to reset your password" value={reset?.email} error={reset?.error} />
             {reset && !reset.error && (
               <div id="email_response" class="valid-feedback d-block" style="font-size: 15px;">
                 <strong>Email sent successfully.</strong> Check for an email from admin@planetterp.com, and be sure to check your spam/junk folder if you don't receive the email in your inbox.
