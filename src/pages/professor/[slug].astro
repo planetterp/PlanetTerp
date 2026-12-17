@@ -99,7 +99,8 @@ import Dialog from "@/components/Dialog.astro";
         {averageRating !== null && (
           <div id="professor-stats">
             <h5>Average rating: <span id="professor_rating">{averageRating.toFixed(2)}</span></h5>
-            <span style="white-space: nowrap;">
+            {/* the rating is in the heading above, so screen readers skip the stars */}
+            <span style="white-space: nowrap;" aria-hidden="true">
               {Array.from({ length: Math.trunc(averageRating) }, () => <><i class="fas fa-star fa-2x"></i>{" "}<i class="far fa-star fa-2x"></i>{" "}</>)}
               <style set:html={`i.fas.fa-star.professor-rating:after { width: ${(100 - 100 * (averageRating % 1)).toFixed(2)}%; left: ${(100 * (averageRating % 1)).toFixed(2)}%; }`} />
               {Math.trunc(averageRating) !== 5 && (
