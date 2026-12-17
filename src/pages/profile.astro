@@ -4,7 +4,7 @@
 import Layout from "@/layouts/Layout.astro";
 import ReviewsTable from "@/components/ReviewsTable.astro";
 import FormField from "@/components/auth/FormField.astro";
-import { execute, queryOne } from "@/lib/db";
+import { emailTaken, setEmail, setSendReviewEmail } from "@/lib/users";
 import { EMAIL_INVALID, formString, isValidEmail, maxLengthError, normalizeEmail } from "@/lib/auth";
 import { getReviews } from "@/lib/reviews";
 
@@ -35,12 +35,12 @@ if (Astro.request.method === "POST") {
     const normalized = normalizeEmail(newEmail);
     if (!isValidEmail(newEmail)) emailError = EMAIL_INVALID;
     else emailError = maxLengthError(newEmail, 254) ?? undefined;
-    if (!emailError && (await queryOne("SELECT 1 FROM home_user WHERE email = ? AND id <> ?", [normalized, user.id]))) {
+    if (!emailError && (await emailTaken(normalized, user.id))) {
       emailError = "A user with that email already exists.";
     }
     if (!emailError) {
       try {
-        await execute("UPDATE home_user SET email = ? WHERE id = ?", [normalized, user.id]);
+        await setEmail(user.id, normalized);
       } catch (e: any) {
         if (e?.code !== "ER_DUP_ENTRY") throw e;
         emailError = "A user with that email already exists.";
@@ -52,7 +52,7 @@ if (Astro.request.method === "POST") {
     Astro.response.status = 422;
   } else {
     if (sendReviewEmail !== null) {
-      await execute("UPDATE home_user SET send_review_email = ? WHERE id = ?", [sendReviewEmail ? 1 : 0, user.id]);
+      await setSendReviewEmail(user.id, sendReviewEmail);
     }
     const saved = newEmail !== null || sendReviewEmail !== null ? "1" : "0";
     return Astro.redirect(`/profile?saved=${saved}#settings`, 303);

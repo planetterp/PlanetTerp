@@ -3,18 +3,13 @@
 // in and goes to /profile; or shows the form again with the error.
 import Layout from "@/layouts/Layout.astro";
 import FormField from "@/components/auth/FormField.astro";
-import { queryOne, execute } from "@/lib/db";
+import { findResetCode, invalidateResetCode } from "@/lib/users";
 import { getUserById, formString, login, passwordFormError, passwordModelError, setPassword } from "@/lib/auth";
 
 const code = Astro.params.reset_code!;
 if (!/^[0-9a-f]+$/.test(code)) return Astro.rewrite("/404");
 
-// expired codes are invalid
-const findCode = () =>
-  queryOne<{ id: number; user_id: number }>(
-    "SELECT id, user_id FROM home_reset_code WHERE reset_code = ? AND NOT invalid AND expires_at > ? ORDER BY id DESC LIMIT 1",
-    [code, new Date()],
-  );
+const findCode = () => findResetCode(code);
 
 let error: string | null = null;
 if (Astro.request.method === "POST") {
@@ -26,7 +21,7 @@ if (Astro.request.method === "POST") {
   error ??= passwordModelError(password);
   if (!error && resetCode) {
     const encoded = await setPassword(resetCode.user_id, password);
-    await execute("UPDATE home_reset_code SET invalid = 1 WHERE id = ?", [resetCode.id]);
+    await invalidateResetCode(resetCode.id);
     const user = await getUserById(resetCode.user_id);
     if (user) await login(Astro.cookies, { id: user.id, password: encoded });
     return Astro.redirect("/profile", 303);

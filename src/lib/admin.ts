@@ -6,7 +6,7 @@ import type { Status } from "./reviews";
 import { sendHelpWebhook } from "./webhook";
 
 type Professor = { id: number; name: string; slug: string | null; type: string; status: Status; created_at: Date };
-const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);
+export const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);
 
 const slugInUse = (slug: string, name: string) =>
   `Slug '${slug}' is already in use by '${name}'. Please merge these professors together if they are the same person.`;
@@ -277,3 +277,16 @@ export async function deleteProfessor(id: number) {
  * buttons that open it and for the moderate action to reopen it with errors. */
 export const mergeDialogId = (subject: { id: number }, target?: { id: number }) =>
   target ? `merge-modal-${subject.id}-${target.id}` : `merge-modal-${subject.id}`;
+
+// ------------------------------------------------------------- the queue
+
+/** Professors waiting for a moderator, oldest first. */
+export const pendingProfessors = () =>
+  query<{ id: number; name: string; type: string }>("SELECT id, name, type FROM home_professor WHERE status = 'pending' ORDER BY id");
+
+/** How many professors and reviews are waiting for a moderator. */
+export const unverifiedCount = async () =>
+  (await queryOne<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM home_professor WHERE status = 'pending')
+          + (SELECT COUNT(*) FROM home_review WHERE status = 'pending') AS n`,
+  ))?.n ?? 0;

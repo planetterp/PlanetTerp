@@ -4,8 +4,7 @@
 // with its errors and what was typed. GET: the form on its own page.
 import Layout from "@/layouts/Layout.astro";
 import AddProfessorForm from "@/components/reviews/AddProfessorForm.astro";
-import { execute, transaction } from "@/lib/db";
-import { createReview } from "@/lib/reviews";
+import { addProfessor } from "@/lib/professors";
 import { validateAddForm } from "@/lib/review-form";
 import { sendUpdatesWebhook } from "@/lib/webhook";
 
@@ -20,25 +19,17 @@ if (Astro.request.method === "POST") {
     values = Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
     Astro.response.status = 422;
   } else {
-    await transaction(async (conn) => {
-      const prof = await execute(
-        "INSERT INTO home_professor (name, slug, type, status, created_at) VALUES (?, NULL, ?, 'pending', ?)",
-        [data.name, data.type, new Date()],
-        conn,
-      );
-      await createReview(
-        {
-          professorId: prof.insertId,
-          courseId: data.courseId,
-          userId: Astro.locals.user?.id ?? null,
-          content: data.content,
-          rating: data.rating,
-          grade: data.grade,
-          anonymous: !!Astro.locals.user && data.anonymous,
-        },
-        conn,
-      );
-    });
+    await addProfessor(
+      { name: data.name, type: data.type },
+      {
+        courseId: data.courseId,
+        userId: Astro.locals.user?.id ?? null,
+        content: data.content,
+        rating: data.rating,
+        grade: data.grade,
+        anonymous: !!Astro.locals.user && data.anonymous,
+      },
+    );
     sendUpdatesWebhook(Astro.url.origin);
     return Astro.redirect("/?added=professor", 303);
   }

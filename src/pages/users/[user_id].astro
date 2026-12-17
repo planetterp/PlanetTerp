@@ -2,7 +2,7 @@
 // Mods can view another user's reviews.
 import Layout from "@/layouts/Layout.astro";
 import ReviewsTable from "@/components/ReviewsTable.astro";
-import { queryOne } from "@/lib/db";
+import { getUsername } from "@/lib/users";
 import { getReviews } from "@/lib/reviews";
 
 const param = Astro.params.user_id!;
@@ -17,7 +17,7 @@ if (!viewer.isMod) return new Response("<h1>403 Forbidden</h1>", { status: 403, 
 // if a user clicks on a link to their own profile, show them their own view
 if (userId === viewer.id) return Astro.redirect("/profile");
 
-const owner = await queryOne<{ id: number; username: string }>("SELECT id, username FROM home_user WHERE id = ?", [userId]);
+const owner = await getUsername(userId);
 if (!owner) return Astro.rewrite("/404");
 
 const reviews = await getReviews({ userId: owner.id, order: "oldest" });

@@ -5,7 +5,7 @@ import AddProfessorDialog from "@/components/AddProfessorDialog.astro";
 import NavbarStars from "@/components/NavbarStars.astro";
 // the style sheets' addresses: trimmed and hashed in a build (integrations/trim-css.mjs)
 import css from "virtual:site-css";
-import { queryOne } from "@/lib/db";
+import { unverifiedCount } from "@/lib/admin";
 
 interface Props {
   title: string;
@@ -31,14 +31,7 @@ const {
 const { user, colorScheme } = Astro.locals;
 const dark = colorScheme === "dark";
 
-let unverifiedCount = 0;
-if (user?.isMod) {
-  const row = await queryOne<{ n: number }>(
-    `SELECT (SELECT COUNT(*) FROM home_professor WHERE status = 'pending')
-          + (SELECT COUNT(*) FROM home_review WHERE status = 'pending') AS n`,
-  );
-  unverifiedCount = row?.n ?? 0;
-}
+const unverified = user?.isMod ? await unverifiedCount() : 0;
 const year = new Date().getFullYear();
 // the message from a moderator form posted to this page (src/actions);
 // class names in full, so the build's CSS trim sees them
@@ -127,7 +120,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
               {user?.isMod && (
                 <li class="nav-item">
                   <a style="color: #ffc107;" class="nav-link" href="/admin#reviews" title="Admin Page">
-                    <span id="unverified_count" class="badge badge-pill badge-warning">{unverifiedCount}</span>{" "}
+                    <span id="unverified_count" class="badge badge-pill badge-warning">{unverified}</span>{" "}
                     Admin Panel
                   </a>
                 </li>

@@ -2,7 +2,7 @@
 // POST: create the account and log in, then go to /profile; or show the login
 // page again with the errors. The form lives on /login.
 import LoginPage from "@/components/auth/LoginPage.astro";
-import { queryOne } from "@/lib/db";
+import { emailTaken, usernameTaken } from "@/lib/users";
 import {
   createUser, EMAIL_INVALID, formString, getUserById, isValidEmail, login, maxLengthError,
   normalizeEmail, passwordFormError, passwordModelError,
@@ -29,7 +29,7 @@ else {
   if (tooLong) errors.username = tooLong;
   else if (!USERNAME_RE.test(username)) errors.username = "Username can only contain alphanumeric characters and underscores";
   else if ([...username].length < 2) errors.username = "Username must be at least 2 characters";
-  else if (await queryOne("SELECT 1 FROM home_user WHERE username = ?", [username])) errors.username = USERNAME_TAKEN;
+  else if (await usernameTaken(username)) errors.username = USERNAME_TAKEN;
 }
 
 if (email !== null) {
@@ -37,7 +37,7 @@ if (email !== null) {
   else {
     const tooLong = maxLengthError(rawEmail, 254);
     if (tooLong) errors.email = tooLong;
-    else if (await queryOne("SELECT 1 FROM home_user WHERE email = ?", [email])) errors.email = EMAIL_TAKEN;
+    else if (await emailTaken(email)) errors.email = EMAIL_TAKEN;
   }
 }
 

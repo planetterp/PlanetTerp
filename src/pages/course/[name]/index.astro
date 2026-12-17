@@ -1,7 +1,7 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import GradeGraph from "@/components/GradeGraph.astro";
-import { query, queryOne } from "@/lib/db";
+import { courseProfessors, getCourse, sisterCourses as getSisterCourses, type CourseProfessor } from "@/lib/courses";
 import { graphData } from "@/lib/grades";
 import { Semester } from "@/lib/semester";
 import { linkCourses, pluralize } from "@/lib/text";
@@ -12,37 +12,19 @@ const name = Astro.params.name!;
 if (!COURSE_NAME.test(name)) return Astro.rewrite("/404");
 if (name !== name.toUpperCase()) return Astro.redirect(`/course/${name.toUpperCase()}`);
 
-const course = await queryOne<{ id: number; name: string; department: string; course_number: string; title: string | null; description: string | null }>(
-  "SELECT id, name, department, course_number, title, description FROM home_course WHERE name = ?",
-  [name],
-);
+const course = await getCourse(name);
 if (!course) return Astro.rewrite("/404");
 
 const [sisterCourses, professors, description, gradeData] = await Promise.all([
-  query<{ name: string }>(
-    `SELECT name FROM home_course
-      WHERE is_recent = 1 AND department = ? AND course_number LIKE ? AND id != ?
-      ORDER BY name`,
-    [course.department, `${course.course_number.slice(0, 3)}%`, course.id],
-  ),
-  // one row per professor-course link (a professor can appear once per semester taught)
-  query<{ name: string; slug: string; semester_taught: string | null; num_reviews: number; average_rating: number | null }>(
-    `SELECT p.name, p.slug, pc.semester_taught,
-            COUNT(r.id) AS num_reviews, AVG(r.rating) AS average_rating
-       FROM home_professor_course pc
-       JOIN home_professor p ON p.id = pc.professor_id AND p.status = 'verified'
-       LEFT JOIN home_review r ON r.professor_id = p.id AND r.status = 'verified'
-      WHERE pc.course_id = ?
-      GROUP BY pc.id, p.id`,
-    [course.id],
-  ),
+  getSisterCourses(course),
+  courseProfessors(course.id),
   course.description ? linkCourses(course.description, { escape: false }) : null,
   graphData(course.name),
 ]);
 
 // group professors by recent semester taught; everyone else under "Past Semesters"
-const bySemester = new Map<number, { semester: Semester; professors: typeof professors }>();
-const past: typeof professors = [];
+const bySemester = new Map<number, { semester: Semester; professors: CourseProfessor[] }>();
+const past: CourseProfessor[] = [];
 for (const p of professors) {
   const semester = Semester.tryParse(p.semester_taught);
   if (semester?.recent) {
@@ -53,7 +35,7 @@ for (const p of professors) {
     past.push(p);
   }
 }
-const groups: [string, typeof professors][] = [...bySemester.values()]
+const groups: [string, CourseProfessor[]][] = [...bySemester.values()]
   .sort((a, b) => b.semester.number() - a.semester.number())
   .map((g) => [g.semester.name(), g.professors]);
 if (past.length) groups.push(["Past Semesters", past]);

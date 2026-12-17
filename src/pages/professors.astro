@@ -1,12 +1,10 @@
 ---
 // Every verified professor
 import Layout from "@/layouts/Layout.astro";
-import { query } from "@/lib/db";
+import { allVerifiedProfessors } from "@/lib/professors";
 import { professorUrl } from "@/lib/search";
 
-const professors = await query<{ name: string; slug: string }>(
-  "SELECT name, slug FROM home_professor WHERE status = 'verified'",
-);
+const professors = await allVerifiedProfessors();
 ---
 <Layout title="Professor List | PlanetTerp">
   {professors.map((professor) => (

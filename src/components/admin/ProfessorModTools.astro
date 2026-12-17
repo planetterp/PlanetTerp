@@ -5,13 +5,12 @@
 import { actions } from "astro:actions";
 import Dialog from "@/components/Dialog.astro";
 import MergeDialog from "./MergeDialog.astro";
-import { queryOne } from "@/lib/db";
 import { mergeDialogId } from "@/lib/admin";
+import type { Professor } from "@/lib/professors";
 import { formatDate } from "@/lib/reviews";
 
-interface Props { professor: { id: number; name: string; slug: string; type: string } }
+interface Props { professor: Professor }
 const { professor } = Astro.props;
-const row = await queryOne<{ created_at: Date }>("SELECT created_at FROM home_professor WHERE id = ?", [professor.id]);
 const mergeId = mergeDialogId(professor);
 const result = Astro.getActionResult(actions.moderate)?.data;
 const shown = result?.dialog === "edit-professor-modal" ? result : null;
@@ -56,7 +55,7 @@ const describe = (field: string) => (errors[field] ? { "aria-invalid": "true" as
     </div>
     <div class="form-group col-md-4">
       <label for="edit_created">Date Created</label>
-      <input class="form-control" id="edit_created" disabled value={row ? formatDate(row.created_at) : ""} />
+      <input class="form-control" id="edit_created" disabled value={formatDate(professor.created_at)} />
     </div>
     <div class="form-group col-md-4">
       <label for="edit_id">ID</label>

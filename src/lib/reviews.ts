@@ -120,3 +120,17 @@ export function formatDate(d: Date): string {
 
 export const isCovidReview = (d: Date) =>
   d >= new Date(Date.UTC(2020, 2, 10)) && d < new Date(Date.UTC(2021, 7, 31));
+
+/** The newest verified reviews of verified professors, for the home page. */
+export const recentReviews = (limit: number) =>
+  query<{ content: string; rating: number; anonymous: number; prof_name: string; prof_slug: string; course_name: string | null; username: string | null }>(
+    `SELECT r.content, r.rating, r.anonymous, p.name AS prof_name, p.slug AS prof_slug,
+            c.name AS course_name, u.username
+       FROM home_review r
+       JOIN home_professor p ON p.id = r.professor_id AND p.status = 'verified'
+       LEFT JOIN home_course c ON c.id = r.course_id
+       LEFT JOIN home_user u ON u.id = r.user_id
+      WHERE r.status = 'verified'
+      ORDER BY r.id DESC LIMIT ?`,
+    [limit],
+  );
