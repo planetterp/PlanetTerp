@@ -30,7 +30,7 @@ const [sisterCourses, professors, description, gradeData] = await Promise.all([
     `SELECT p.name, p.slug, pc.semester_taught,
             COUNT(r.id) AS num_reviews, AVG(r.rating) AS average_rating
        FROM home_professor_course pc
-       JOIN home_professor p ON p.id = pc.professor_id
+       JOIN home_professor p ON p.id = pc.professor_id AND p.status = 'verified'
        LEFT JOIN home_review r ON r.professor_id = p.id AND r.status = 'verified'
       WHERE pc.course_id = ?
       GROUP BY pc.id, p.id`,
