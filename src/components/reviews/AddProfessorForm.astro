@@ -1,19 +1,22 @@
 ---
-// The Add Professor/TA form without JavaScript: a normal form post to
-// /add_professor. That page saves it and redirects to /?added=professor, or
-// shows this form again with the errors and what was typed.
+// The Add Professor/TA form without JavaScript: a normal form post to the
+// addProfessor action (src/actions), which saves it and goes to
+// /?added=professor, or shows the page again with the errors and what was
+// typed.
 import ReviewFormBase from "@/components/reviews/ReviewFormBase.astro";
 import FieldError from "@/components/reviews/FieldError.astro";
 import { errorAttrs, invalidClass } from "@/lib/review-form";
 
 interface Props {
+  /** where it posts: the addProfessor action */
+  action: string;
   /** after a failed post: one message per field, and what was typed */
   errors?: Record<string, string>;
   values?: Record<string, string>;
 }
-const { errors = {}, values: v = {} } = Astro.props;
+const { action, errors = {}, values: v = {} } = Astro.props;
 ---
-<ReviewFormBase form="add" action="/add_professor" errors={errors} values={v} contentHeight={{ user: "15.8rem", guest: "18rem" }}>
+<ReviewFormBase form="add" action={action} errors={errors} values={v} contentHeight={{ user: "15.8rem", guest: "18rem" }}>
   <div class="form-group">
     <input type="text" name="name" placeholder="Instructor Name" required class={invalidClass(errors, "name", "textinput textInput form-control")} id="id_name_add" value={v.name} aria-label="Instructor name" {...errorAttrs("add", errors, "name")} />
   </div>

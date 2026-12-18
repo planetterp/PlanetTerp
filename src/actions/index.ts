@@ -1,16 +1,24 @@
 // Astro Actions. `moderate` is every moderator form: the form posts to the
 // page it's on (action={actions.moderate}), Astro runs this before rendering
 // that page, and the page reads the outcome with Astro.getActionResult().
+// `addProfessor` is the Add Professor/TA dialog's form, on every page; the
+// middleware runs it (src/middleware.ts).
 import { ActionError, defineAction } from "astro:actions";
 import { queryOne } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html";
 import { siteOrigin } from "@/lib/site";
+import { addProfessor } from "@/lib/professors";
+import { validateAddForm } from "@/lib/review-form";
+import { sendUpdatesWebhook } from "@/lib/webhook";
 import type { Status } from "@/lib/reviews";
 import {
   deleteProfessor, editProfessor, findMergeTarget, mergeDialogId, mergeProfessors, reviewHelp,
   setProfessorSlug, verifyProfessor, verifyReview, type ReviewNotifier,
 } from "@/lib/admin";
+
+/** The Add Professor/TA form's outcome: saved, or its errors and what was typed. */
+export type AddProfessorResult = { added: true } | { added: false; errors: Record<string, string>; values: Record<string, string> };
 
 /** What the page shows after a moderator form. */
 export type ModerateResult = {
@@ -28,6 +36,31 @@ export type ModerateResult = {
 };
 
 export const server = {
+  addProfessor: defineAction({
+    accept: "form",
+    handler: async (form: FormData, context): Promise<AddProfessorResult> => {
+      const { errors, data } = await validateAddForm(form);
+      if (Object.keys(errors).length) {
+        const values = Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string"));
+        return { added: false, errors, values };
+      }
+      const user = context.locals.user;
+      await addProfessor(
+        { name: data.name, type: data.type },
+        {
+          courseId: data.courseId,
+          userId: user?.id ?? null,
+          content: data.content,
+          rating: data.rating,
+          grade: data.grade,
+          anonymous: !!user && data.anonymous,
+        },
+      );
+      sendUpdatesWebhook(context.url.origin);
+      return { added: true };
+    },
+  }),
+
   moderate: defineAction({
     accept: "form",
     handler: async (form: FormData, context): Promise<ModerateResult> => {

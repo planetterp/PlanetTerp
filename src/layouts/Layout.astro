@@ -17,8 +17,6 @@ interface Props {
    * search box is focused.
    */
   scripts?: boolean;
-  /** "Add Professor/TA" opens a <dialog>, or links to /add_professor (on that page itself) */
-  addProfessor?: "dialog" | "link";
 }
 
 const {
@@ -26,7 +24,6 @@ const {
   description = "PlanetTerp is a website designed to help students at the University of Maryland — College Park make informed decisions.",
   charts = false,
   scripts = true,
-  addProfessor = "dialog",
 } = Astro.props;
 const { user, colorScheme } = Astro.locals;
 const dark = colorScheme === "dark";
@@ -108,11 +105,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
               <li class="nav-item" title="API"><a class="nav-link" href="/api">API</a></li>
               <li class="nav-item" title="GitHub"><a class="nav-link" href="https://github.com/planetterp/planetterp" target="_blank">GitHub</a></li>
               <li class="nav-item">
-                {addProfessor === "dialog" ? (
-                  <button type="button" class="nav-link pt-link-button" title="Add Professor/TA" style="color: #9af99a;" commandfor="add-professor-modal" command="show-modal">Add Professor/TA</button>
-                ) : (
-                  <a class="nav-link" href="/add_professor" title="Add Professor/TA" style="color: #9af99a;">Add Professor/TA</a>
-                )}
+                <button type="button" class="nav-link pt-link-button" title="Add Professor/TA" style="color: #9af99a;" commandfor="add-professor-modal" command="show-modal">Add Professor/TA</button>
               </li>
             </ul>
 
@@ -153,7 +146,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
       {dark && <NavbarStars />}
     </div>
 
-    {addProfessor === "dialog" && <AddProfessorDialog />}
+    <AddProfessorDialog />
 
     <br /><br /><br />
 

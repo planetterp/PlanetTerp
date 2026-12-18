@@ -1,10 +1,16 @@
 ---
-// Add Professor/TA in a <dialog> (Dialog.astro), opened by any button with
-// commandfor="add-professor-modal" command="show-modal": the navbar's, and the
-// search page's. Its form posts normally, with no JavaScript (AddProfessorForm).
+// Add Professor/TA in a <dialog> (Dialog.astro), on every page, opened by any
+// button with commandfor="add-professor-modal" command="show-modal": the
+// navbar's, and the search page's. Its form posts to the page it's on, with
+// no JavaScript (the addProfessor action); if it has errors, the page comes
+// back with the dialog open, showing them.
+import { actions } from "astro:actions";
 import Dialog from "./Dialog.astro";
 import AddProfessorForm from "./reviews/AddProfessorForm.astro";
+
+const result = Astro.getActionResult(actions.addProfessor)?.data;
+const failed = result && !result.added ? result : undefined;
 ---
-<Dialog id="add-professor-modal" title="Add a new Professor/TA" size="xl">
-  <AddProfessorForm />
+<Dialog id="add-professor-modal" title="Add a new Professor/TA" size="xl" open={!!failed}>
+  <AddProfessorForm action={actions.addProfessor} errors={failed?.errors} values={failed?.values} />
 </Dialog>

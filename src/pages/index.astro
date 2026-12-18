@@ -9,7 +9,7 @@ import { homeCounts, randomOrganization } from "@/lib/home";
 import { recentReviews as getRecentReviews } from "@/lib/reviews";
 
 const site = Astro.url.origin;
-// /add_professor redirects here once the Add Professor/TA form is saved
+// the Add Professor/TA form comes here once it is saved (src/middleware.ts)
 const professorAdded = Astro.url.searchParams.get("added") === "professor";
 const [counts, recentReviews, organization, gradeData] = await Promise.all([
   homeCounts(),

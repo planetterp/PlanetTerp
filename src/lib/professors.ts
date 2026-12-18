@@ -1,5 +1,6 @@
-// Professor queries for the professor pages, /professors, /add_professor and
-// the sitemap. Moderators' changes to professors are in admin.ts.
+// Professor queries for the professor pages, /professors, the Add
+// Professor/TA form and the sitemap. Moderators' changes to professors are in
+// admin.ts.
 import { execute, query, queryOne, transaction } from "./db";
 import { RECENT_SQL } from "./grades";
 import { createReview, type NewReview } from "./reviews";
