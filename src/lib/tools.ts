@@ -1,5 +1,5 @@
 // Server-side data for /grades and /tools/*.
-import { cached } from "./cache";
+import { cached, WEEK } from "./cache";
 import { query, queryOne } from "./db";
 import { averageGpaSql, EXCLUDE_PF_SQL, RECENT_SQL } from "./grades";
 import { Semester } from "./semester";
@@ -11,9 +11,6 @@ export const GENEDS = [
 ] as const;
 
 const fixed2 = (n: number) => n.toFixed(2);
-
-// grade data only changes when new grades are imported
-const WEEK = 60 * 60 * 24 * 7;
 
 // ---------------------------------------------------------------------------
 // /grades

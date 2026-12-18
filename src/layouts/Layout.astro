@@ -1,10 +1,11 @@
 ---
 import { actions } from "astro:actions";
+import { ADS_ENABLED, ANALYTICS } from "astro:env/server";
 import AddProfessorDialog from "@/components/AddProfessorDialog.astro";
 import NavbarStars from "@/components/NavbarStars.astro";
 // the style sheets' addresses: trimmed and hashed in a build (integrations/trim-css.mjs)
 import css from "virtual:site-css";
-import { queryOne } from "@/lib/db";
+import { unverifiedCount } from "@/lib/admin";
 
 interface Props {
   title: string;
@@ -16,8 +17,6 @@ interface Props {
    * search box is focused.
    */
   scripts?: boolean;
-  /** "Add Professor/TA" opens a <dialog>, or links to /add_professor (on that page itself) */
-  addProfessor?: "dialog" | "link";
 }
 
 const {
@@ -25,22 +24,11 @@ const {
   description = "PlanetTerp is a website designed to help students at the University of Maryland — College Park make informed decisions.",
   charts = false,
   scripts = true,
-  addProfessor = "dialog",
 } = Astro.props;
 const { user, colorScheme } = Astro.locals;
 const dark = colorScheme === "dark";
-const adsEnabled = (process.env.ADS_ENABLED ?? import.meta.env.ADS_ENABLED) === "true";
-// Google Analytics, unless the deploy turns it off (test sites: ANALYTICS=false)
-const analyticsEnabled = (process.env.ANALYTICS ?? import.meta.env.ANALYTICS) !== "false";
 
-let unverifiedCount = 0;
-if (user?.isMod) {
-  const row = await queryOne<{ n: number }>(
-    `SELECT (SELECT COUNT(*) FROM home_professor WHERE status = 'pending')
-          + (SELECT COUNT(*) FROM home_review WHERE status = 'pending') AS n`,
-  );
-  unverifiedCount = row?.n ?? 0;
-}
+const unverified = user?.isMod ? await unverifiedCount() : 0;
 const year = new Date().getFullYear();
 // the message from a moderator form posted to this page (src/actions);
 // class names in full, so the build's CSS trim sees them
@@ -55,7 +43,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no" />
     <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico" />
-    {adsEnabled && (
+    {ADS_ENABLED && (
       <script is:inline async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8981508768288124" crossorigin="anonymous"></script>
     )}
 
@@ -72,8 +60,8 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
     <title>{title}</title>
     <meta name="description" content={description} />
 
-    {analyticsEnabled && <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>}
-    {analyticsEnabled && <script is:inline>
+    {ANALYTICS && <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-61QKXSX5JG"></script>}
+    {ANALYTICS && <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() { dataLayer.push(arguments); }
       gtag("js", new Date());
@@ -117,11 +105,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
               <li class="nav-item" title="API"><a class="nav-link" href="/api">API</a></li>
               <li class="nav-item" title="GitHub"><a class="nav-link" href="https://github.com/planetterp/planetterp" target="_blank">GitHub</a></li>
               <li class="nav-item">
-                {addProfessor === "dialog" ? (
-                  <button type="button" class="nav-link pt-link-button" title="Add Professor/TA" style="color: #9af99a;" commandfor="add-professor-modal" command="show-modal">Add Professor/TA</button>
-                ) : (
-                  <a class="nav-link" href="/add_professor" title="Add Professor/TA" style="color: #9af99a;">Add Professor/TA</a>
-                )}
+                <button type="button" class="nav-link pt-link-button" title="Add Professor/TA" style="color: #9af99a;" commandfor="add-professor-modal" command="show-modal">Add Professor/TA</button>
               </li>
             </ul>
 
@@ -129,7 +113,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
               {user?.isMod && (
                 <li class="nav-item">
                   <a style="color: #ffc107;" class="nav-link" href="/admin#reviews" title="Admin Page">
-                    <span id="unverified_count" class="badge badge-pill badge-warning">{unverifiedCount}</span>{" "}
+                    <span id="unverified_count" class="badge badge-pill badge-warning">{unverified}</span>{" "}
                     Admin Panel
                   </a>
                 </li>
@@ -162,7 +146,7 @@ const FLASH_CLASS = { success: "alert-success", danger: "alert-danger", warning:
       {dark && <NavbarStars />}
     </div>
 
-    {addProfessor === "dialog" && <AddProfessorDialog />}
+    <AddProfessorDialog />
 
     <br /><br /><br />
 

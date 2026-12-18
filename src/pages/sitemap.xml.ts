@@ -1,7 +1,9 @@
 // GET /sitemap.xml. Every sitemap is paginated at 50,000 URLs and
 // `?p=N` selects page N of each; a page that is empty for any sitemap is a 404.
+import { SITE_URL } from "astro:env/server";
 import type { APIRoute } from "astro";
-import { query, queryOne } from "@/lib/db";
+import { countCourses, courseNamesPage } from "@/lib/courses";
+import { countVerifiedProfessors, professorSlugsPage } from "@/lib/professors";
 import { pyInt } from "@/lib/api/params";
 
 const PAGE_SIZE = 50_000;
@@ -20,20 +22,14 @@ const SITEMAPS: SitemapDef[] = [
   {
     changefreq: "weekly",
     priority: "0.5",
-    count: async () => (await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM home_course"))!.n,
-    page: async (offset) =>
-      (await query<{ name: string }>("SELECT name FROM home_course ORDER BY id LIMIT ? OFFSET ?", [PAGE_SIZE, offset]))
-        .map((c) => `/course/${encodePath(c.name)}`),
+    count: countCourses,
+    page: async (offset) => (await courseNamesPage(offset, PAGE_SIZE)).map((name) => `/course/${encodePath(name)}`),
   },
   {
     changefreq: "daily",
     priority: "0.5",
-    count: async () => (await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM home_professor WHERE status = 'verified'"))!.n,
-    page: async (offset) =>
-      (await query<{ slug: string }>(
-        "SELECT slug FROM home_professor WHERE status = 'verified' ORDER BY id LIMIT ? OFFSET ?",
-        [PAGE_SIZE, offset],
-      )).map((p) => `/professor/${encodePath(String(p.slug))}`),
+    count: countVerifiedProfessors,
+    page: async (offset) => (await professorSlugsPage(offset, PAGE_SIZE)).map((slug) => `/professor/${encodePath(String(slug))}`),
   },
   staticSitemap("daily", "1", ["/"]),
   staticSitemap("weekly", "0.5", [
@@ -63,7 +59,7 @@ export const GET: APIRoute = async ({ url, rewrite }) => {
   if (page === null || page < 1) return notFound();
 
   // e.g. https://planetterp.com
-  const site = process.env.SITE_URL || import.meta.env.SITE_URL;
+  const site = SITE_URL;
   if (!site) throw new Error("SITE_URL is not set");
 
   const entries: Entry[] = [];

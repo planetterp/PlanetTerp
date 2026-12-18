@@ -6,11 +6,12 @@ import FormField from "@/components/auth/FormField.astro";
 import Dialog from "@/components/Dialog.astro";
 import Tooltip from "@/components/Tooltip.astro";
 
-/** a field's error message, as escaped HTML */
+/** a field's error message, as plain text */
 type Errors = Record<string, string>;
 interface Props {
   login?: { errors: Errors; username: string };
-  register?: { errors: Errors; username: string; email: string };
+  /** emailTaken: show the email's error with a button to reset the password */
+  register?: { errors: Errors; username: string; email: string; emailTaken?: boolean };
   /** the forgot-password form was sent: its error, or (none) that the email went out */
   reset?: { error?: string; email: string };
 }
@@ -38,7 +39,7 @@ const { login, register, reset } = Astro.props;
 
         <Dialog id="password-reset-modal" title="Reset Password" open={!!reset}>
           <form id="reset-password-form" method="post" action="/forgot_password">
-            <FormField name="email" type="email" placeholder="Email" required maxlength={320} autocomplete="email" wrapperClass="mb-0" errorId="email_errors" help="Enter your email for instructions on how to reset your password" value={reset?.email} error={reset?.error} />
+            <FormField name="email" type="email" placeholder="Email" required maxlength={320} autocomplete="email" wrapperClass="mb-0" help="Enter your email for instructions on how to reset your password" value={reset?.email} error={reset?.error} />
             {reset && !reset.error && (
               <div id="email_response" class="valid-feedback d-block" style="font-size: 15px;">
                 <strong>Email sent successfully.</strong> Check for an email from admin@planetterp.com, and be sure to check your spam/junk folder if you don't receive the email in your inbox.
@@ -56,7 +57,13 @@ const { login, register, reset } = Astro.props;
             <FormField name="username" id="register_username" label="Username" placeholder="Username" required minlength={2} maxlength={22} pattern="[\p{L}\p{N}_]+" title="Letters, numbers and underscores only" autocomplete="username" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" help="Once a username is set, it cannot be changed." value={register?.username} error={register?.errors.username} />
           </div>
           <div class="email-container mb-1">
-            <FormField name="email" id="register_email" type="email" label="Email" placeholder="Email (optional)" maxlength={254} autocomplete="email" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" value={register?.email} error={register?.errors.email} />
+            <FormField name="email" id="register_email" type="email" label="Email" placeholder="Email (optional)" maxlength={254} autocomplete="email" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" value={register?.email} error={register?.errors.email}>
+              {register?.emailTaken && (
+                <Fragment slot="error">
+                  A user with that email already exists. If you forgot your <br /> password, please <button type="button" class="pt-link-button p-0" commandfor="password-reset-modal" command="show-modal" style="color: red;"> <strong>reset your password</strong></button> or login on the left.
+                </Fragment>
+              )}
+            </FormField>
           </div>
           <div class="password-container mb-1">
             <FormField name="password" id="register_password" type="password" label="Password" placeholder="Password" required minlength={8} maxlength={128} autocomplete="new-password" wrapperClass="mb-0" labelClass="mt-2" fieldClass="w-75" errorClass="register-error" error={register?.errors.password} />

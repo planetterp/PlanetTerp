@@ -58,7 +58,7 @@ import Tooltip from "@/components/Tooltip.astro";
       <tr id={`review-${r.id}`} class:list={[r.course_name ?? "no-course", i % 2 === 0 ? "even" : "odd", { "is-odd": shade(r) }]} hidden={hidden(r)}
         data-index={r.index} data-rating={r.rating} data-filter={view && reviewFilterValue(r, view.filterBy)}>
         {has("information") && (
-          <td class="information" style="white-space: nowrap; width: 11%;">
+          <td class="information">
             <span>{r.professor_slug ? <a href={`/professor/${r.professor_slug}`}><strong>{r.professor_name}</strong></a> : <strong>{r.professor_name}</strong>}</span><br />
             {r.course_name && <><span class="course"><a href={`/course/${r.course_name}`}>{r.course_name}</a></span><br /></>}
             <span class="rating"><Stars rating={r.rating} /></span> <br />
@@ -82,7 +82,7 @@ import Tooltip from "@/components/Tooltip.astro";
             {isMod && <><br /><span>ID: {r.id}</span></>}
           </td>
         )}
-        {has("review") && <td class="review" style="white-space: pre-line; width: 75%;" set:html={r.contentHtml} />}
+        {has("review") && <td class="review" set:html={r.contentHtml} />}
         {has("status") && (
           <td class="status">
             <p style={`color: ${STATUS[r.status].color};${r.status === "rejected" ? " display: inline;" : ""}`}>{STATUS[r.status].text}</p>
@@ -114,3 +114,20 @@ import Tooltip from "@/components/Tooltip.astro";
   </tbody>
 </table>
 </div>
+
+<style is:global>
+  .reviews-table td.information { white-space: nowrap; width: 11%; }
+  /* a very long word (a link, "awwwwww") breaks rather than widening the table */
+  .reviews-table td.review { white-space: pre-line; width: 75%; overflow-wrap: anywhere; }
+  /* Phones: too narrow for columns side by side, so each review is a block:
+     its details, then its text, then any status or buttons. Hidden rows
+     (filtered out) stay hidden. */
+  @media (max-width: 575.98px) {
+    .reviews-table thead { display: none; }
+    .reviews-table, .reviews-table tbody, .reviews-table tr:not([hidden]), .reviews-table td,
+    .reviews-table td.information, .reviews-table td.review { display: block; width: 100%; }
+    .reviews-table td { border-top: 0; }
+    .reviews-table tr:not([hidden]) { border-top: 1px solid #dee2e6; }
+    .reviews-table td.information { white-space: normal; padding-bottom: 0; }
+  }
+</style>

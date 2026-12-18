@@ -46,7 +46,7 @@ const description = "A tool that lets you search for the most popular courses at
     <p>You can click on any course in the chart to go to its page, which includes professor reviews and grade distributions.</p>
 
     <form id="popular-search-form" class="form-inline" action="/tools/popularcourses">
-      <input type="text" class="form-control" id="popular-search" placeholder="Search..." name="department" value={search ?? undefined} required minlength="3" />
+      <input type="text" class="form-control" id="popular-search" placeholder="Search..." aria-label="Department, course level or course number" name="department" value={search ?? undefined} required minlength="3" />
       <button type="submit" class="btn btn-primary course-search-button">Search</button>
     </form>
     <div id="popular-search-form-error">

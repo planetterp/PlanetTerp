@@ -1,12 +1,12 @@
 // Moderator actions.
+import { WEBHOOK_URL_HELP } from "astro:env/server";
 import { execute, query, queryOne, transaction } from "./db";
-import type { User } from "./auth";
+import type { SessionUser } from "./auth";
+import type { Status } from "./reviews";
 import { sendHelpWebhook } from "./webhook";
 
-export type Status = "verified" | "pending" | "rejected";
-
 type Professor = { id: number; name: string; slug: string | null; type: string; status: Status; created_at: Date };
-const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);
+export const getProfessor = (id: number) => queryOne<Professor>("SELECT * FROM home_professor WHERE id = ?", [id]);
 
 const slugInUse = (slug: string, name: string) =>
   `Slug '${slug}' is already in use by '${name}'. Please merge these professors together if they are the same person.`;
@@ -15,7 +15,7 @@ const slugInUse = (slug: string, name: string) =>
 
 export type ReviewNotifier = (review: { userId: number; status: Status; professor: Professor }) => void | Promise<void>;
 
-export async function verifyReview(reviewId: number, status: Status, mod: User, notify?: ReviewNotifier) {
+export async function verifyReview(reviewId: number, status: Status, mod: SessionUser, notify?: ReviewNotifier) {
   const review = await queryOne<{ id: number; user_id: number | null; professor_id: number }>(
     "SELECT id, user_id, professor_id FROM home_review WHERE id = ?",
     [reviewId],
@@ -43,7 +43,7 @@ export async function reviewHelp(reviewId: number, adminUrl: string) {
     [reviewId],
   );
   if (!r) return { success: false, error_msg: "Review not found" };
-  if (!(process.env.WEBHOOK_URL_HELP ?? import.meta.env?.WEBHOOK_URL_HELP)) {
+  if (!WEBHOOK_URL_HELP) {
     return { success: true, response: "Didn't send help request because WEBHOOK_URL_HELP is not set" };
   }
   const text = r.content.length <= 1000 ? r.content : `${r.content.slice(0, 1000)}...`;
@@ -277,3 +277,16 @@ export async function deleteProfessor(id: number) {
  * buttons that open it and for the moderate action to reopen it with errors. */
 export const mergeDialogId = (subject: { id: number }, target?: { id: number }) =>
   target ? `merge-modal-${subject.id}-${target.id}` : `merge-modal-${subject.id}`;
+
+// ------------------------------------------------------------- the queue
+
+/** Professors waiting for a moderator, oldest first. */
+export const pendingProfessors = () =>
+  query<{ id: number; name: string; type: string }>("SELECT id, name, type FROM home_professor WHERE status = 'pending' ORDER BY id");
+
+/** How many professors and reviews are waiting for a moderator. */
+export const unverifiedCount = async () =>
+  (await queryOne<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM home_professor WHERE status = 'pending')
+          + (SELECT COUNT(*) FROM home_review WHERE status = 'pending') AS n`,
+  ))?.n ?? 0;

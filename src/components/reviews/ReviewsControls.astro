@@ -31,7 +31,10 @@ const sortClass = `btn btn-secondary${sort !== "normal" ? " active" : ""}`;
     <form class="input-group" action={Astro.url.pathname}>
       {sort !== "normal" && <input type="hidden" name="sort" value={sort} />}
       <div class="input-group-prepend ml-3">
-        <label class="input-group-text" for="course-select" style="border-bottom-left-radius: 0;">Sort By:</label>
+        {/* labels the course list, when there is one; otherwise it heads the Rating sort */}
+        {filterBy === "course"
+          ? <label class="input-group-text" for="course-select" style="border-bottom-left-radius: 0;">Sort By:</label>
+          : <span class="input-group-text" style="border-bottom-left-radius: 0;">Sort By:</span>}
       </div>
       {filterBy === "course" ? (
         <>

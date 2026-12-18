@@ -1,8 +1,11 @@
 ---
 // Each filled star is a solid + outline pair; stylesheet.css's "star code"
-// overlays them.
+// overlays them. Screen readers get the rating as text instead.
 interface Props { rating: number }
 const { rating } = Astro.props;
 ---
+<span class="sr-only">{rating} out of 5 stars</span>
+<span aria-hidden="true">
 {Array.from({ length: rating }, () => <><i class="fas fa-star" style="margin-top: 4px;"></i>{"\n"}<i class="far fa-star"></i>{"\n"}</>)}
 {Array.from({ length: 5 - rating }, () => <><i class="far fa-star"></i>{"\n"}</>)}
+</span>

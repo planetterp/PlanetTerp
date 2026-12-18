@@ -2,7 +2,7 @@
 
 declare namespace App {
   interface Locals {
-    user: import("./lib/auth").User | null;
+    user: import("./lib/auth").SessionUser | null;
     colorScheme: "light" | "dark";
   }
 }

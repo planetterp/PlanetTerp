@@ -6,23 +6,19 @@ import ReviewsTable from "@/components/ReviewsTable.astro";
 import ReviewForm from "@/components/reviews/ReviewForm.astro";
 import ReviewsControls from "@/components/reviews/ReviewsControls.astro";
 import ProfessorModTools from "@/components/admin/ProfessorModTools.astro";
-import { query, queryOne } from "@/lib/db";
-import { professorGraphData, RECENT_SQL } from "@/lib/grades";
+import { professorGraphData } from "@/lib/grades";
+import { coursesGraded, coursesTaught as getCoursesTaught, getVerifiedProfessor } from "@/lib/professors";
 import { createReview, getReviews, reviewView } from "@/lib/reviews";
 import { validateReviewForm } from "@/lib/review-form";
 import { sendUpdatesWebhook } from "@/lib/webhook";
 import { pluralize } from "@/lib/text";
-
-type Professor = { id: number; name: string; slug: string; type: string };
-const findProfessor = (slug: string) =>
-  queryOne<Professor>("SELECT id, name, slug, type FROM home_professor WHERE status = 'verified' AND slug = ?", [slug]);
 
 // a moderator form (src/actions) that unverified, renamed or merged this
 // professor: this page is gone, so go where it says
 const moderated = Astro.getActionResult(actions.moderate);
 if (moderated?.data?.redirect) return Astro.redirect(moderated.data.redirect, 303);
 
-const professor = await findProfessor(Astro.params.slug!);
+const professor = await getVerifiedProfessor(Astro.params.slug!);
 if (!professor) return Astro.rewrite("/404");
 
 // Submitting a review (the form posts back to this page): save it and come
@@ -54,21 +50,11 @@ if (Astro.request.method === "POST" && !moderated) {
 }
 const reviewed = Astro.url.searchParams.get("reviewed") === "1";
 
-const [reviews, coursesTaught, coursesGraded] = await Promise.all([
+const [reviews, coursesTaught, gradedNames] = await Promise.all([
   getReviews({ professorId: professor.id, status: "verified", order: "newest" }),
-  query<{ name: string; is_recent: number }>(
-    `SELECT DISTINCT c.name, c.is_recent FROM home_course c
-       JOIN home_professor_course pc ON pc.course_id = c.id
-      WHERE pc.professor_id = ? ORDER BY c.name`,
-    [professor.id],
-  ),
-  query<{ name: string }>(
-    `SELECT DISTINCT c.name FROM home_grade g JOIN home_course c ON c.id = g.course_id
-      WHERE g.professor_id = ? AND ${RECENT_SQL()} ORDER BY c.name`,
-    [professor.id],
-  ),
+  getCoursesTaught(professor.id),
+  coursesGraded(professor.id),
 ]);
-const gradedNames = coursesGraded.map((c) => c.name);
 const gradeData = await professorGraphData(professor.slug, gradedNames);
 const coursesReviewed = [...new Set(reviews.map((r) => r.course_name).filter((c): c is string => !!c))].sort();
 const recentCourses = coursesTaught.filter((c) => c.is_recent).map((c) => c.name);
@@ -99,7 +85,8 @@ import Dialog from "@/components/Dialog.astro";
         {averageRating !== null && (
           <div id="professor-stats">
             <h5>Average rating: <span id="professor_rating">{averageRating.toFixed(2)}</span></h5>
-            <span style="white-space: nowrap;">
+            {/* the rating is in the heading above, so screen readers skip the stars */}
+            <span style="white-space: nowrap;" aria-hidden="true">
               {Array.from({ length: Math.trunc(averageRating) }, () => <><i class="fas fa-star fa-2x"></i>{" "}<i class="far fa-star fa-2x"></i>{" "}</>)}
               <style set:html={`i.fas.fa-star.professor-rating:after { width: ${(100 - 100 * (averageRating % 1)).toFixed(2)}%; left: ${(100 * (averageRating % 1)).toFixed(2)}%; }`} />
               {Math.trunc(averageRating) !== 5 && (

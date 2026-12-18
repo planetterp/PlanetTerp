@@ -3,6 +3,8 @@
 // other), each a stack of up to three bars (the - grade, the flat grade, the +
 // grade) with heights in % of the top tick. Hovering or focusing a bar shows
 // its share. It is laid out like the Chart.js graph the site used to draw.
+// Screen readers get each bar as an image named with its grade and share,
+// read in order; the drawn labels and tooltips are hidden from them.
 import type { GradeData } from "@/lib/grades";
 
 interface Props {
@@ -40,7 +42,7 @@ const pct = (n: number) => `${(n / top) * 100}%`;
     <li><span class="pt-swatch pt-minus"></span>-</li>
   </ul>
   <div class="pt-grade-bars-body">
-    <span class="pt-grade-bars-ylabel">% of students</span>
+    <span class="pt-grade-bars-ylabel" aria-hidden="true">% of students</span>
     <ol class="pt-grade-bars-axis" aria-hidden="true">
       {ticks.map((t) => <li>{t}</li>)}
     </ol>
@@ -49,12 +51,12 @@ const pct = (n: number) => `${(n / top) * 100}%`;
         <div class="pt-grade-bars-column">
           <div class="pt-grade-bars-area"><div class="pt-grade-bars-stack">
             {parts.filter((p) => p.value > 0).map((p) => (
-              <div class={`pt-bar pt-${p.kind}`} style={`height: ${pct(p.value)}`} tabindex="0">
-                <span class="pt-bar-tip" role="tooltip"><strong>{LABELS[i]}{p.suffix}</strong><span class="pt-bar-tip-box"></span>{p.suffix && `${p.suffix}: `}{p.value}</span>
+              <div class={`pt-bar pt-${p.kind}`} style={`height: ${pct(p.value)}`} tabindex="0" role="img" aria-label={`${LABELS[i]}${p.suffix}: ${p.value}%`}>
+                <span class="pt-bar-tip" aria-hidden="true"><strong>{LABELS[i]}{p.suffix}</strong><span class="pt-bar-tip-box"></span>{p.suffix && `${p.suffix}: `}{p.value}</span>
               </div>
             ))}
           </div></div>
-          <span class="pt-grade-bars-label">{LABELS[i]}</span>
+          <span class="pt-grade-bars-label" aria-hidden="true">{LABELS[i]}</span>
         </div>
       ))}
     </div>
@@ -75,12 +77,15 @@ const pct = (n: number) => `${(n / top) * 100}%`;
 
   /* the title and legend are centered on the whole graph; the plot keeps
      17px clear on its right */
-  .pt-grade-bars-body { flex: 1; display: grid; grid-template-columns: auto auto 1fr; min-height: 0; padding-right: 17px; }
+  /* At least tall enough for the tick labels, at 1.2em each, and the column
+     labels: when the graph is narrow, its 5:4 shape would leave too little
+     room, so it grows taller rather than the labels spilling out below it */
+  .pt-grade-bars-body { flex: 1; display: grid; grid-template-columns: auto auto 1fr; min-height: calc((var(--ticks) + 1) * 1.2em + 28px); padding-right: 17px; }
   /* centered on the plot, not the column labels below it; turned to read
      upwards, so its top padding is the one at the bottom */
   .pt-grade-bars-ylabel { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; padding: 28px 0 0; }
   /* tick labels, spread from the top line to the bottom one */
-  .pt-grade-bars-axis { display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: -0.5em 0 calc(28px - 0.5em); padding: 0 3px 0 6px; text-align: right; }
+  .pt-grade-bars-axis { display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: -0.6em 0 calc(28px - 0.6em); padding: 0 3px 0 6px; text-align: right; line-height: 1.2; }
   /* The lines, as backgrounds, which take no room: the bars reach the zero
      line and cover its top half, as Chart.js's do. Like Chart.js's, every
      line is a light gridline but the zero line, and each runs 10px past the

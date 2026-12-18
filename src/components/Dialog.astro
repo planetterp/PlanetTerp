@@ -18,8 +18,8 @@ interface Props {
   bodyForm?: string;
   /** the <form>'s action, when the body is one */
   action?: string;
-  /** open when the page loads. Only a script can open it modally, so the
-   * page behind stays usable; a shadow stands in for the backdrop */
+  /** open when the page loads. The script below reopens it modally; without
+   * JavaScript it stays non-modal, with a shadow standing in for the backdrop */
   open?: boolean;
 }
 const { id, title, size = "lg", titleTag: TitleTag = "h5", titleClass = "", bodyClass = "", bodyForm, action, open = false } = Astro.props;
@@ -40,6 +40,16 @@ const labelId = `${id}-label`;
     )}
   </div>
 </dialog>
+
+<script>
+  // HTML can only open a dialog non-modally, which leaves the page behind
+  // usable: clicks on the shadow reach it, and focus stays out of the dialog.
+  // Reopening it modally makes the page inert and moves focus in.
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog.pt-dialog[open]:not(:modal)")) {
+    dialog.close();
+    dialog.showModal();
+  }
+</script>
 
 <style is:global>
   /* laid out like Bootstrap's .modal-dialog: top-aligned, sliding down as it fades in */
@@ -63,7 +73,7 @@ const labelId = `${id}-label`;
   }
   dialog.pt-dialog[open] { animation: pt-dialog-in 0.3s ease-out; }
   dialog.pt-dialog::backdrop { background: rgba(0, 0, 0, 0.5); animation: pt-backdrop-in 0.15s linear; }
-  /* open from the start (not modal): over the page, the backdrop as a shadow */
+  /* open from the start without JavaScript (not modal): over the page, the backdrop as a shadow */
   dialog.pt-dialog[open]:not(:modal) {
     position: fixed;
     inset: 0 0 auto;

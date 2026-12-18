@@ -1,6 +1,6 @@
 body,
 i.fas.fa-star.professor-rating:after,
-#add-professor-modal .modal-content {
+dialog.pt-dialog .modal-content {
 	background-color: #1B1B1B;
 }
 

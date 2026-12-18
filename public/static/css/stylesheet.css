@@ -398,12 +398,12 @@ div#toggle-btn .btn {
 		margin: 0 auto;
 	}
 
-	#review-right-wrapper {
+	.review-right-wrapper {
 		width: 67%;
 		float: right;
 	}
 
-	#review-left-wrapper {
+	.review-left-wrapper {
 		width: 30%;
 		float: left;
 		padding-right: 0.4rem;

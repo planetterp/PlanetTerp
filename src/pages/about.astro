@@ -1,8 +1,8 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import { query } from "@/lib/db";
+import { allOrganizations } from "@/lib/home";
 
-const organizations = await query<{ name: string; url: string }>("SELECT name, url FROM home_organization");
+const organizations = await allOrganizations();
 ---
 <Layout title="About | PlanetTerp">
   <div class="info-page">

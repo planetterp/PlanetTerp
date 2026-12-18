@@ -1,12 +1,14 @@
 // Review queries and helpers (Review model, reviews tables, review forms).
 import { execute, query } from "./db";
-import { COURSE_CODE_REGEX, escapeHtml } from "./text";
+import { escapeHtml } from "./html";
+import { linkCourseCodes } from "./text";
 
 export const REVIEW_GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "P", "W", "XF"] as const;
 const VOWEL_GRADES = ["A", "A-", "A+", "F", "XF"];
 export const gradeArticle = (grade: string) => (VOWEL_GRADES.includes(grade) ? "an" : "a");
 
-export type ReviewStatus = "verified" | "pending" | "rejected";
+/** A review's or professor's verification status */
+export type Status = "verified" | "pending" | "rejected";
 
 export type ReviewRow = {
   id: number;
@@ -15,7 +17,7 @@ export type ReviewRow = {
   contentHtml: string;
   rating: number;
   grade: string | null;
-  status: ReviewStatus;
+  status: Status;
   anonymous: number;
   from_ourumd: number;
   created_at: Date;
@@ -57,7 +59,7 @@ export async function getReviews(opts: {
   userId?: number;
   professorId?: number;
   courseId?: number;
-  status?: ReviewStatus;
+  status?: Status;
   order?: ReviewOrder;
 }): Promise<ReviewRow[]> {
   const where: string[] = [];
@@ -82,25 +84,10 @@ export async function getReviews(opts: {
   return withCourseLinks(rows);
 }
 
-/** Batch version of Review#get_content_with_course_links: one query for all reviews. */
+/** Each review with contentHtml: its content escaped, with course codes linked. */
 export async function withCourseLinks<T extends { content: string }>(rows: T[]): Promise<(T & { contentHtml: string })[]> {
-  const escaped = rows.map((r) => escapeHtml(r.content));
-  const codes = new Set<string>();
-  for (const html of escaped) for (const m of html.match(COURSE_CODE_REGEX) ?? []) codes.add(m);
-  const known = codes.size
-    ? new Set((await query<{ name: string }>("SELECT name FROM home_course WHERE is_recent = 1 AND name IN (?)", [[...codes]])).map((r) => r.name))
-    : new Set<string>();
-  return rows.map((r, i) => {
-    let html = escaped[i];
-    const seen = new Set<string>();
-    for (const code of html.match(COURSE_CODE_REGEX) ?? []) {
-      if (known.has(code) && !seen.has(code)) {
-        seen.add(code);
-        html = html.replaceAll(code, `<a href="/course/${code}">${code}</a>`);
-      }
-    }
-    return { ...r, contentHtml: html };
-  });
+  const htmls = await linkCourseCodes(rows.map((r) => escapeHtml(r.content)));
+  return rows.map((r, i) => ({ ...r, contentHtml: htmls[i] }));
 }
 
 export type NewReview = {
@@ -133,3 +120,17 @@ export function formatDate(d: Date): string {
 
 export const isCovidReview = (d: Date) =>
   d >= new Date(Date.UTC(2020, 2, 10)) && d < new Date(Date.UTC(2021, 7, 31));
+
+/** The newest verified reviews of verified professors, for the home page. */
+export const recentReviews = (limit: number) =>
+  query<{ content: string; rating: number; anonymous: number; prof_name: string; prof_slug: string; course_name: string | null; username: string | null }>(
+    `SELECT r.content, r.rating, r.anonymous, p.name AS prof_name, p.slug AS prof_slug,
+            c.name AS course_name, u.username
+       FROM home_review r
+       JOIN home_professor p ON p.id = r.professor_id AND p.status = 'verified'
+       LEFT JOIN home_course c ON c.id = r.course_id
+       LEFT JOIN home_user u ON u.id = r.user_id
+      WHERE r.status = 'verified'
+      ORDER BY r.id DESC LIMIT ?`,
+    [limit],
+  );

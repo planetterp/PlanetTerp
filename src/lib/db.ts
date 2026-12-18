@@ -1,18 +1,16 @@
 import mysql from "mysql2/promise";
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-
-const env = (name: string, fallback = "") =>
-  process.env[name] ?? import.meta.env?.[name] ?? fallback;
+import { DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER } from "astro:env/server";
 
 let pool: Pool | undefined;
 
 export function getPool(): Pool {
   pool ??= mysql.createPool({
-    host: env("DB_HOST", "127.0.0.1"),
-    port: Number(env("DB_PORT", "3306")),
-    database: env("DB_NAME", "planetterp"),
-    user: env("DB_USER", "root"),
-    password: env("DB_PASSWORD"),
+    host: DB_HOST,
+    port: DB_PORT,
+    database: DB_NAME,
+    user: DB_USER,
+    password: DB_PASSWORD,
     charset: "utf8mb4",
     connectionLimit: 10,
     // SUM()/AVG() return DECIMAL; we want plain JS numbers

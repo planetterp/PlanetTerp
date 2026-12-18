@@ -6,6 +6,8 @@
 // `<name>_sort=<column key>`, `<name>_dir=desc`, `<name>_page` and
 // `<name>_len`. The markup and classes are DataTables' (Bootstrap 4).
 
+import { escapeHtml } from "./html";
+
 /** A cell: a value, or a link. */
 export type TableCell = string | number | null | { text: string; href: string; newTab?: boolean };
 /** `key` names the column in `<name>_sort=` */
@@ -13,7 +15,6 @@ export type Column = { key: string; label: string; id?: string; numeric?: boolea
 export type TableConfig = { name: string; columns: Column[]; lengthMenu?: number[]; emptyText: string };
 type State = { search: string; sort: number; ascending: boolean; page: number; length: number };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const cellText = (cell: TableCell) => (cell == null ? "" : typeof cell === "object" ? cell.text : String(cell));
 /** what a cell shows: numbers with commas (12,345); sorting uses cellText */
 const cellDisplay = (cell: TableCell) => (typeof cell === "number" ? cell.toLocaleString("en-US") : cellText(cell));
@@ -49,7 +50,7 @@ export function tableHref(url: URL, name: string, changes: Record<string, string
 export function renderTable(rows: TableCell[][], config: TableConfig, url: URL) {
   const { name, columns, lengthMenu, emptyText } = config;
   const state = readState(url.searchParams, config);
-  const href = (changes: Record<string, string | number | null>) => esc(tableHref(url, name, changes));
+  const href = (changes: Record<string, string | number | null>) => escapeHtml(tableHref(url, name, changes));
 
   // every word must appear somewhere in the row, like DataTables' search
   const words = state.search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -90,17 +91,17 @@ export function renderTable(rows: TableCell[][], config: TableConfig, url: URL) 
       const active = i === state.sort;
       const cls = active ? (state.ascending ? "sorting_asc" : "sorting_desc") : "sorting";
       const aria = active ? ` aria-sort="${state.ascending ? "ascending" : "descending"}"` : "";
-      return `<th${col.id ? ` id="${col.id}"` : ""} class="${cls}"${aria}><a href="${href({ sort: i === 0 ? null : col.key, dir: active && state.ascending ? "desc" : null, page: null })}">${esc(col.label)}</a></th>`;
+      return `<th${col.id ? ` id="${col.id}"` : ""} class="${cls}"${aria}><a href="${href({ sort: i === 0 ? null : col.key, dir: active && state.ascending ? "desc" : null, page: null })}">${escapeHtml(col.label)}</a></th>`;
     })
     .join("")}</tr>`;
 
   const td = (cell: TableCell) =>
     cell != null && typeof cell === "object"
-      ? `<td><a href="${esc(cell.href)}"${cell.newTab ? ' target="_blank"' : ""}>${esc(cell.text)}</a></td>`
-      : `<td>${esc(cellDisplay(cell))}</td>`;
+      ? `<td><a href="${escapeHtml(cell.href)}"${cell.newTab ? ' target="_blank"' : ""}>${escapeHtml(cell.text)}</a></td>`
+      : `<td>${escapeHtml(cellDisplay(cell))}</td>`;
   const tbody = visible.length
     ? visible.map((row, r) => `<tr class="${r % 2 ? "even" : "odd"}">${row.map(td).join("")}</tr>`).join("")
-    : `<tr class="odd"><td colspan="${columns.length}" class="dataTables_empty">${esc(rows.length ? "No matching records found" : emptyText)}</td></tr>`;
+    : `<tr class="odd"><td colspan="${columns.length}" class="dataTables_empty">${escapeHtml(rows.length ? "No matching records found" : emptyText)}</td></tr>`;
 
   // DataTables' "simple_numbers" paging: at most 7 buttons, with … for gaps
   const numbers: (number | null)[] = [];

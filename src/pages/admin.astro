@@ -5,10 +5,9 @@ import ReviewsTable from "@/components/ReviewsTable.astro";
 import Dialog from "@/components/Dialog.astro";
 import MergeDialog from "@/components/admin/MergeDialog.astro";
 import { actions } from "astro:actions";
-import { query, queryOne } from "@/lib/db";
 import { getReviews } from "@/lib/reviews";
 import { requireMod } from "@/lib/require-mod";
-import { mergeDialogId, similarProfessors } from "@/lib/admin";
+import { getProfessor, mergeDialogId, pendingProfessors, similarProfessors } from "@/lib/admin";
 
 const denied = requireMod(Astro);
 if (denied) return denied;
@@ -17,13 +16,11 @@ if (denied) return denied;
 // of a professor being verified, or a slug for one whose name can't be slugged
 const result = Astro.getActionResult(actions.moderate)?.data;
 const similar = result?.dialog === "info-modal" && result.professorId ? await similarProfessors(result.professorId) : null;
-const slugFor = result?.dialog === "slug-modal" && result.professorId
-  ? await queryOne<{ id: number; name: string }>("SELECT id, name FROM home_professor WHERE id = ?", [result.professorId])
-  : null;
+const slugFor = result?.dialog === "slug-modal" && result.professorId ? await getProfessor(result.professorId) : null;
 
 const [reviews, professors] = await Promise.all([
   getReviews({ status: "pending", order: "oldest" }),
-  query<{ id: number; name: string; type: string }>("SELECT id, name, type FROM home_professor WHERE status = 'pending' ORDER BY id"),
+  pendingProfessors(),
 ]);
 ---
 <Layout title="Admin | PlanetTerp">

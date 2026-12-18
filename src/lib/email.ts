@@ -4,8 +4,7 @@
 // (EMAIL_HOST_USER / EMAIL_HOST_PASSWORD). If neither is configured, sending
 // is a no-op.
 import crypto from "node:crypto";
-
-const env = (name: string) => process.env[name] ?? import.meta.env?.[name] ?? "";
+import { EMAIL_HOST_PASSWORD, EMAIL_HOST_USER, EMAIL_SERVICE_ACCOUNT_CREDENTIALS } from "astro:env/server";
 
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 const SERVICE_ACCOUNT_FROM = "admin@planetterp.com";
@@ -22,10 +21,10 @@ export function sendEmail(user: Recipient, subject: string, messageHtml: string)
 
 export async function sendEmailSync(user: Recipient, subject: string, messageHtml: string): Promise<void> {
   if (!user.email) return;
-  const credentials = env("EMAIL_SERVICE_ACCOUNT_CREDENTIALS");
+  const credentials = EMAIL_SERVICE_ACCOUNT_CREDENTIALS;
   if (credentials) {
     await sendWithServiceAccount(JSON.parse(credentials), user.email, subject, messageHtml);
-  } else if (env("EMAIL_HOST_USER")) {
+  } else if (EMAIL_HOST_USER) {
     await sendWithSmtp(user.email, subject, messageHtml);
   }
 }
@@ -40,9 +39,9 @@ async function sendWithSmtp(to: string, subject: string, html: string) {
     port: 587,
     secure: false,
     requireTLS: true,
-    auth: { user: env("EMAIL_HOST_USER"), pass: env("EMAIL_HOST_PASSWORD") },
+    auth: { user: EMAIL_HOST_USER, pass: EMAIL_HOST_PASSWORD },
   });
-  await transport.sendMail({ from: env("EMAIL_HOST_USER"), to, subject, text: html, html });
+  await transport.sendMail({ from: EMAIL_HOST_USER, to, subject, text: html, html });
 }
 
 // ------------------------------------------------------- service account
@@ -54,7 +53,7 @@ let cachedToken: { key: string; token: string; expires: number } | undefined;
 const b64url = (data: string | Buffer) => Buffer.from(data).toString("base64url");
 
 async function accessToken(sa: ServiceAccount): Promise<string> {
-  const subject = env("EMAIL_HOST_USER");
+  const subject = EMAIL_HOST_USER;
   const cacheKey = `${sa.client_email}:${subject}`;
   if (cachedToken && cachedToken.key === cacheKey && cachedToken.expires > Date.now() + 60_000) return cachedToken.token;
 

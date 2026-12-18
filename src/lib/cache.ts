@@ -4,6 +4,9 @@
  * after each restart). Requests that arrive while a result is loading share
  * that load. A failed load isn't kept.
  */
+/** A week, in seconds, for `ttlSeconds` */
+export const WEEK = 60 * 60 * 24 * 7;
+
 export function cached<A extends unknown[], T>(load: (...args: A) => Promise<T>, ttlSeconds: number): (...args: A) => Promise<T> {
   const entries = new Map<string, { value: Promise<T>; loadedAt: number }>();
   return (...args) => {

@@ -1,0 +1,72 @@
+---
+// What the review form (a professor's page) and the Add Professor/TA form
+// share: the note to guests, the grade, the rating, the review and Post
+// Anonymously, the submit button and the errors. The default slot holds each
+// form's own fields, at the top of the left column. Ids end in `form`, so
+// both forms can be on one page.
+// The note's ×: a hidden checkbox whose label is the ×; checking it hides it.
+import StarRating from "@/components/reviews/StarRating.astro";
+import FieldError from "@/components/reviews/FieldError.astro";
+import { REVIEW_GRADES } from "@/lib/reviews";
+import { errorAttrs, invalidClass, type FieldErrors } from "@/lib/review-form";
+
+interface Props {
+  /** "review" or "add": the end of every id */
+  form: string;
+  action: string;
+  class?: string;
+  errors: FieldErrors;
+  values: Record<string, string>;
+  /** the review box's height, with and without the Post Anonymously box under it */
+  contentHeight: { user: string; guest: string };
+}
+const { form, action, class: className, errors, values: v, contentHeight } = Astro.props;
+const user = Astro.locals.user;
+---
+<form id={`professor-form-${form}`} class={className} action={action} method="post">
+  {!user && (
+    <>
+      <input type="checkbox" class="pt-dismiss" id={`dismiss-note-${form}`} aria-label="Dismiss the note" />
+      <div class="alert alert-primary text-center info-alert w-100 rounded-0">
+        <label class="close mb-0" for={`dismiss-note-${form}`} aria-hidden="true">&times;</label>
+        <strong>Note:</strong> <a href="/login" target="_blank">Register</a> to save your reviews to an account and to put a username next to your reviews
+      </div>
+    </>
+  )}
+  <fieldset class="p-2">
+    <div id={`review-left-wrapper-${form}`} class="no_select review-left-wrapper">
+      <slot />
+      <div class="form-group">
+        <select name="grade" id={`id_grade_${form}`} class={invalidClass(errors, "grade", "select custom-select")} aria-label="Expected grade" {...errorAttrs(form, errors, "grade")}>
+          <option value="" selected={!v.grade}>Expected Grade</option>
+          {REVIEW_GRADES.map((g) => <option value={g} selected={v.grade === g}>{g}</option>)}
+        </select>
+      </div>
+      <FieldError form={form} field="grade" errors={errors} />
+      <div>
+        <StarRating id={`rateYo_${form}`} value={Number(v.rating) || 0} invalid={!!errors.rating} {...errorAttrs(form, errors, "rating")} />
+      </div>
+      <FieldError form={form} field="rating" errors={errors} />
+      <div class="form-group">
+        <input type="submit" name="submit" value="Submit" class="btn btn-warning w-100 mt-3" id={`submit-${form}-form`} />
+      </div>
+    </div>
+    <div id={`review-right-wrapper-${form}`} class="review-right-wrapper">
+      <div class="form-group mb-0">
+        <textarea name="content" required cols="40" rows="10" maxlength="10000" id={`id_content_${form}`} placeholder="Please keep the review relevant to the instructor's teaching..." style={user ? `height: ${contentHeight.user}; margin: auto; border-bottom-left-radius: 0rem;` : `height: ${contentHeight.guest};`} class={invalidClass(errors, "content", "textarea form-control")} aria-label="Review" {...errorAttrs(form, errors, "content")}>{v.content}</textarea>
+      </div>
+      {user && (
+        <div class="anonymous-checkbox">
+          <div class="form-group mb-0">
+            <div class="custom-control custom-checkbox">
+              <input type="checkbox" name="anonymous" class="checkboxinput custom-control-input" id={`id_anonymous_${form}`} checked={v.content === undefined || v.anonymous === "on"} />
+              <label for={`id_anonymous_${form}`} class="custom-control-label">Post Anonymously</label>
+            </div>
+          </div>
+        </div>
+      )}
+      <a href="/about#tips" target="_blank" style="float:right; font-size:15px">Not sure what to write?</a>
+      <FieldError form={form} field="content" errors={errors} />
+    </div>
+  </fieldset>
+</form>

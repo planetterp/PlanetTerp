@@ -48,7 +48,7 @@ import Tooltip from "@/components/Tooltip.astro";
 
     <div class="row test">
       <form id="search-form" class="form-inline" action="/tools/gradeinflation">
-        <input type="text" class="form-control" id="distribution-search" placeholder="Department or course" name="search" value={search} />
+        <input type="text" class="form-control" id="distribution-search" placeholder="Department or course" aria-label="Department or course" name="search" value={search} />
         <button type="submit" class="btn btn-primary distribution-search-button">Search</button>
         &nbsp;
         <Tooltip text='You can search for a department or course. For example, "ENGL" or "ENGL101".'><i class="fas fa-question-circle"></i></Tooltip>
