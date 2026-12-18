@@ -26,7 +26,7 @@ const reviews = await getReviews({ userId: owner.id, order: "oldest" });
   <br />
 
   <h1 class="text-center my-4">{owner.username}'s Reviews</h1>
-  <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; min-width: 600px; overflow-x: auto;">
+  <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; overflow-x: auto;">
     <ReviewsTable reviews={reviews} columns={["information", "review", "status"]} emptyText="You haven't written any reviews! Why not start now?" />
   </div>
 </Layout>

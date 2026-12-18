@@ -81,7 +81,7 @@ import "@/styles/tabs.css";
   <div class="tab-content" id="profilePageContent">
     <div class="tab-pane" id="reviews" aria-labelledby="your-reviews-tab">
       <h1 class="text-center my-4">Your Reviews</h1>
-      <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; min-width: 600px; overflow-x: auto;">
+      <div id="reviews-table-container" style="width: 80%; margin-left: auto; margin-right: auto; overflow-x: auto;">
         <ReviewsTable reviews={reviews} columns={["information", "review", "status"]} emptyText="You haven't written any reviews! Why not start now?" />
       </div>
     </div>
