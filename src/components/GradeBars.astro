@@ -77,12 +77,15 @@ const pct = (n: number) => `${(n / top) * 100}%`;
 
   /* the title and legend are centered on the whole graph; the plot keeps
      17px clear on its right */
-  .pt-grade-bars-body { flex: 1; display: grid; grid-template-columns: auto auto 1fr; min-height: 0; padding-right: 17px; }
+  /* At least tall enough for the tick labels, at 1.2em each, and the column
+     labels: when the graph is narrow, its 5:4 shape would leave too little
+     room, so it grows taller rather than the labels spilling out below it */
+  .pt-grade-bars-body { flex: 1; display: grid; grid-template-columns: auto auto 1fr; min-height: calc((var(--ticks) + 1) * 1.2em + 28px); padding-right: 17px; }
   /* centered on the plot, not the column labels below it; turned to read
      upwards, so its top padding is the one at the bottom */
   .pt-grade-bars-ylabel { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; padding: 28px 0 0; }
   /* tick labels, spread from the top line to the bottom one */
-  .pt-grade-bars-axis { display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: -0.5em 0 calc(28px - 0.5em); padding: 0 3px 0 6px; text-align: right; }
+  .pt-grade-bars-axis { display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: -0.6em 0 calc(28px - 0.6em); padding: 0 3px 0 6px; text-align: right; line-height: 1.2; }
   /* The lines, as backgrounds, which take no room: the bars reach the zero
      line and cover its top half, as Chart.js's do. Like Chart.js's, every
      line is a light gridline but the zero line, and each runs 10px past the
